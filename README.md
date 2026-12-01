@@ -8,7 +8,7 @@ aktualisiert / importiert von [blocklist.de](http://www.blocklist.de/de/index.ht
 * aufgrund der sich schnell ändernten Onlineliste, läuft das Skript bei mir aller 10 Minuten
 * [step-by-step Anleitung](https://www.synology-forum.de/threads/staendige-anmeldeversuche-am-dsm.122250/post-1015901)
 
-([Quelle](https://www.synology-forum.de/showthread.html?103687-Freigabe-Blockierliste-automatisch-updaten))
+([Quelle](https://www.synology-forum.de/threads/freigabe-blockierliste-automatisch-updaten.103687))
 
 --------------
 updates / imports IPs blocked by [blocklist.de](http://www.blocklist.de/de/index.html) into the IP blocklist of the Synology DSM
