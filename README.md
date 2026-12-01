@@ -16,7 +16,7 @@ updates / imports IPs blocked by [blocklist.de](http://www.blocklist.de/de/index
 * the first program run can take a very long time (~~possibly over hours~~) / later program runs then usually take only a few seconds
 * due to the fast changing online list, the script runs every 10 minutes for me
 
-([Source](https://www.synology-forum.de/showthread.html?103687-Freigabe-Blockierliste-automatisch-updaten))
+([Source](https://www.synology-forum.de/threads/freigabe-blockierliste-automatisch-updaten.103687))
 
 ## AutoBan (DSM 7 Paket)
 
