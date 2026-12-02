@@ -1,5 +1,10 @@
 #!/bin/sh
+
+# Get DSM major version
+DSM=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION major)
+
 PKG_VAR="/var/packages/${SYNOPKG_PKGNAME}/var"
+[ "$DSM" -lt 7 ] && PKG_VAR="/var/packages/${SYNOPKG_PKGNAME}/etc"
 TARGET="/var/packages/${SYNOPKG_PKGNAME}/target"
 PID="$PKG_VAR/scheduler.pid"
 
@@ -11,10 +16,22 @@ running() {
 case "$1" in
     start)
         mkdir -p "$PKG_VAR/log" "$PKG_VAR/tmp" "$PKG_VAR/db_backups"
+        log="$PKG_VAR/log/scheduler.log"
+        # DSM 6: /var/packages/AutoBan is root-owned, so the setuid helper adds the
+        # var -> etc link that ab-api and ab-helper expect. DSM 7 has a real var.
+        if [ "$DSM" -lt 7 ] && [ ! -e "/var/packages/${SYNOPKG_PKGNAME}/var" ] && [ ! -L "/var/packages/${SYNOPKG_PKGNAME}/var" ]; then
+            case "$(uname -m)" in
+                x86_64) helper=ab-helper-x86_64 ;;
+                i686|i386) helper=ab-helper-i686 ;;
+                aarch64|arm64) helper=ab-helper-aarch64 ;;
+                armv7*|armv6l) helper=ab-helper-armv7 ;;
+                *) helper=ab-helper-x86_64 ;;
+            esac
+            "$TARGET/bin/helper/$helper" ensure-var-link >> "$log" 2>&1 || true
+        fi
         if running; then
             exit 0
         fi
-        log="$PKG_VAR/log/scheduler.log"
         if [ -f "$log" ]; then
             lines=$(wc -l < "$log" | tr -d ' ')
             if [ "${lines:-0}" -gt 5000 ]; then

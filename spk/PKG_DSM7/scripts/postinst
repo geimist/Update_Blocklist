@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Get DSM major version
-DSM=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION major
+DSM=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION major)
 
 VAR="${SYNOPKG_PKGVAR:-/var/packages/${SYNOPKG_PKGNAME}/var}"
 [ "$DSM" -lt 7 ] && VAR="/var/packages/${SYNOPKG_PKGNAME}/etc"
