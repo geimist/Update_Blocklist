@@ -28,6 +28,7 @@
 #define PROD_DB "/etc/synoautoblock.db"
 #define PROD_BACKUP "/var/packages/AutoBan/var/db_backups"
 #define PROD_TMP "/var/packages/AutoBan/var/tmp"
+#define PROD_VAR "/var/packages/AutoBan/var"
 #define MAX_INSERT (64L * 1024L * 1024L)
 
 static const char *db_path = PROD_DB;
@@ -51,7 +52,7 @@ static void die_errno(const char *msg)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: ab-helper {ensure-schema|count|export-deny|export-rows|delete-expired UNIX|insert-batch FILE RECORD EXPIRE DENY TYPE [META]|apply-batch DELETE RENEW INSERT RECORD EXPIRE DENY TYPE [META]|clear-blocklist|backup|restore SLOT|list-backups|export-db|legacy-task}\n");
+    fprintf(stderr, "usage: ab-helper {ensure-schema|count|export-deny|export-rows|delete-expired UNIX|insert-batch FILE RECORD EXPIRE DENY TYPE [META]|apply-batch DELETE RENEW INSERT RECORD EXPIRE DENY TYPE [META]|clear-blocklist|backup|restore SLOT|list-backups|export-db|legacy-task|ensure-var-link}\n");
 }
 
 static int parse_i64(const char *s, long long *out)
@@ -677,6 +678,26 @@ static void cmd_export_db(void)
         die_errno("chmod");
 }
 
+/*
+ * DSM 6 only: the UI binary and this helper use /var/packages/AutoBan/var,
+ * but DSM 6 has "etc" there. /var/packages/AutoBan is root-owned, so only
+ * this root helper can add the link. Fixed names, no arguments. An existing
+ * entry (link, directory or file) is left alone.
+ */
+static void cmd_var_link(void)
+{
+    struct stat st;
+
+    if (geteuid() != 0)
+        die("ensure-var-link needs root");
+    if (lstat(PROD_VAR, &st) == 0)
+        return;
+    if (errno != ENOENT)
+        die_errno("lstat " PROD_VAR);
+    if (symlink("etc", PROD_VAR) != 0)
+        die_errno("symlink " PROD_VAR);
+}
+
 static void cmd_backup(void)
 {
     char incoming[PATH_MAX];
@@ -862,6 +883,10 @@ int main(int argc, char **argv)
     }
     if (strcmp(argv[i], "legacy-task") == 0 && i + 1 == argc) {
         cmd_legacy_task();
+        return 0;
+    }
+    if (strcmp(argv[i], "ensure-var-link") == 0 && i + 1 == argc) {
+        cmd_var_link();
         return 0;
     }
     find_sqlite();

@@ -1,5 +1,10 @@
 #!/bin/sh
+
+# Get DSM major version
+DSM=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION major
+
 VAR="${SYNOPKG_PKGVAR:-/var/packages/${SYNOPKG_PKGNAME}/var}"
+[ "$DSM" -lt 7 ] && VAR="/var/packages/${SYNOPKG_PKGNAME}/etc"
 DEST="${SYNOPKG_PKGDEST:-/var/packages/${SYNOPKG_PKGNAME}/target}"
 mkdir -p "$VAR/log" "$VAR/db_backups" "$VAR/tmp" "$VAR/perf"
 chmod 755 "$DEST/ui/index.cgi" "$DEST"/bin/ui-bin/ab-api-* "$DEST"/bin/helper/ab-helper-* 2>/dev/null || true
