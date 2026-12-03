@@ -29,7 +29,7 @@ var settingKeys = []string{
 	"interval_minutes", "blocklist_typ", "source_url", "extra_sources", "delete_ip_after",
 	"loglevel", "geoip_mode", "geoip_countries", "max_attempts",
 	"fail_alert_after", "recovery_alert_after", "notify_lang", "scheduler_enabled",
-	"debug_perf", "deny", "progressbar", "type", "meta", "geoip_db", "import_ipv6",
+	"debug_perf", "deny", "progressbar", "type", "meta", "import_ipv6",
 	"telemetry_enabled",
 }
 
@@ -128,11 +128,6 @@ func checkSetting(key, v string) (string, error) {
 	case "meta":
 		if len(v) > 256 || strings.ContainsAny(v, "\r\n") {
 			return "", fmt.Errorf("meta is too long")
-		}
-		return v, nil
-	case "geoip_db":
-		if !strings.HasPrefix(v, "/") || strings.Contains(v, "..") {
-			return "", fmt.Errorf("geoip database path must be absolute")
 		}
 		return v, nil
 	default:
