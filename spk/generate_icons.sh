@@ -4,7 +4,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 src="$root/images/AutoBan.svg"
 ui="$root/spk/APP/ui/images"
-pkg="$root/spk/PKG_DSM7"
+pkg="$root/spk/PKG"
 mkdir -p "$ui"
 
 render() {

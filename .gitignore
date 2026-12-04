@@ -13,5 +13,5 @@ Updateserver/stats.db-shm
 Updateserver/debug.log
 Updateserver/lib/GeoLite2-Country.mmdb
 spk/APP/ui/images/*.png
-spk/PKG_DSM7/PACKAGE_ICON.PNG
-spk/PKG_DSM7/PACKAGE_ICON_256.PNG
+spk/PKG/PACKAGE_ICON.PNG
+spk/PKG/PACKAGE_ICON_256.PNG

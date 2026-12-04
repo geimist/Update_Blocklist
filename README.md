@@ -18,7 +18,7 @@ updates / imports IPs blocked by [blocklist.de](http://www.blocklist.de/de/index
 
 ([Source](https://www.synology-forum.de/threads/freigabe-blockierliste-automatisch-updaten.103687))
 
-## AutoBan (DSM 7 Paket)
+## AutoBan (DSM 6 und DSM 7 Paket)
 
 Das Paket **AutoBan** kapselt dasselbe Skript mit Oberfläche, Zeitplan und einem kleinen setuid-Helfer. Das Skript [`update_blocklist.sh`](update_blocklist.sh) bleibt der lesbare Ablauf. Gebaut wird es unter `spk/`. Erstellt mit der Unterstützung von Cursor.
 
@@ -26,7 +26,7 @@ Das Paket **AutoBan** kapselt dasselbe Skript mit Oberfläche, Zeitplan und eine
 spk/build_spk.sh 1.0.0
 ```
 
-Dafür werden Go, `rsvg-convert` oder ImageMagick und `fakeroot` benötigt. Das Ergebnis ist `AutoBan_1.0.0.spk` (DSM 7, x86_64, i686, armv7, armv8).
+Dafür werden Go, `rsvg-convert` oder ImageMagick und `fakeroot` benötigt. Das Ergebnis ist `AutoBan_1.0.0.spk` (DSM 6 und DSM 7, x86_64, i686, armv7, armv8).
 
 Nach der Installation im Paketzentrum besteht folgender Zustand:
 
