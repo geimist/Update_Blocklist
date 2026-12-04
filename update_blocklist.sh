@@ -61,7 +61,14 @@
     # blockother    only all other countries are to be included
     useGeoIP="off"
     # DSM firewall country ranges, one pair of files per country: CC.iv4 and CC.iv6
-    GeoIP_DIR="/var/db/geoip-database/xt_geoip"
+    # DSM 6: /usr/share/xt_geoip    DSM 7: /var/db/geoip-database/xt_geoip
+    _dsm_major=$(sed -n 's/^productversion="\([0-9]*\).*/\1/p' /etc.defaults/VERSION 2>/dev/null | head -n1)
+    if [ "$_dsm_major" = "6" ]; then
+        GeoIP_DIR="/usr/share/xt_geoip"
+    else
+        GeoIP_DIR="/var/db/geoip-database/xt_geoip"
+    fi
+    unset _dsm_major
     countries=(DE CN)    # ISO style - example: countries=(DE CN)
 
 #############################################################################################################################################

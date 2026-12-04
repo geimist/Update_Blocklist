@@ -608,20 +608,23 @@ static int snapshot(const char *dst)
 {
     char tmp[PATH_MAX];
     char sql[PATH_MAX * 2];
-    char quoted[PATH_MAX * 2];
-    size_t i, j;
+    size_t i;
     if (snprintf(tmp, sizeof tmp, "%s.partial", dst) >= (int)sizeof tmp)
         die("path too long");
     unlink(tmp);
-    j = 0;
-    for (i = 0; tmp[i] != '\0' && j + 2 < sizeof quoted; i++) {
-        if (tmp[i] == '\'')
-            quoted[j++] = '\'';
-        quoted[j++] = tmp[i];
+    /* .backup gibt es seit SQLite 3.6.11. VACUUM INTO braucht 3.27;
+       DSM 6 liefert 3.10 und schreibt dann "near INTO" ins Log. */
+    for (i = 0; tmp[i] != '\0'; i++) {
+        if (tmp[i] == '\'' || tmp[i] == '\n') {
+            i = (size_t)-1;
+            break;
+        }
     }
-    quoted[j] = '\0';
-    snprintf(sql, sizeof sql, "VACUUM INTO '%s'", quoted);
-    if (run_sqlite(sql, -1, 1, (char[8]){0}, 8) != 0) {
+    if (i != (size_t)-1 && snprintf(sql, sizeof sql, ".backup '%s'", tmp) < (int)sizeof sql
+        && run_sqlite(sql, -1, 1, (char[8]){0}, 8) == 0) {
+        /* Kopie steht. */
+    } else {
+        unlink(tmp);
         if (copy_file(db_path, tmp, 0, 1) != 0)
             return -1;
     }
