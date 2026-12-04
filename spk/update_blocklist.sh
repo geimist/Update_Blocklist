@@ -12,6 +12,8 @@
 # version 0.14 by geimist       29.10.2026 / DSM 7  ➜ optional IPv6 import (import_ipv6), off by default                                       #
 # version 0.15 by geimist       09.11.2026 / DSM 7  ➜ Ablauf erst nach erfolgreichem Download, in einer Transaktion                           #
 # version 0.16 by geimist       09.11.2026 / DSM 7  ➜ monatliche Telemetrie kann works=0|1 der aktuellen Version mitsenden                      #
+# version 0.17 by geimist       03.12.2026 / DSM 7  ➜ GeoIP über die DSM-Bereichsdateien xt_geoip, ohne MaxMind-Python                          #
+# version 0.18 by geimist       03.12.2026 / DSM 7  ➜ GeoIP-Filter bleibt in einem Python-Lauf, ohne Shell-Schleife pro Adresse                 #
 #################################################################################################################################################
 
 # --- Standalone-Voreinstellungen (im Paket kommen die Werte aus app.db) ---
@@ -39,7 +41,8 @@ TYPE=0
 META=''
 # GeoIP: off | blockonly | blockother
 useGeoIP="off"
-GeoIP_DB="/var/db/geoip-database/GeoLite2-City.mmdb"
+# Länderbereiche der DSM-Firewall. Eine Datei pro Land: CC.iv4 und CC.iv6.
+GeoIP_DIR="/var/db/geoip-database/xt_geoip"
 countries=(DE CN)
 
 # Zustand über Läufe hinweg (Standalone: synosetkeyvalue schreibt diese Zeilen neu)
@@ -176,7 +179,6 @@ INSERT OR IGNORE INTO settings(key, value) VALUES
   ('fail_alert_after','3'),('recovery_alert_after','6'),('notify_lang','ger'),
   ('scheduler_enabled','1'),('debug_perf','0'),('deny','1'),
   ('progressbar','0'),('type','0'),('meta',''),
-  ('geoip_db','/var/db/geoip-database/GeoLite2-City.mmdb'),
   ('import_ipv6','0');
 INSERT OR IGNORE INTO state(key, value) VALUES
   ('fail_streak','0'),('success_streak','0'),('alert_state','0');
@@ -394,7 +396,6 @@ load_package_config() {
     TYPE=$(setting_get type)
     META=$(setting_get meta)
     useGeoIP=$(setting_get geoip_mode)
-    GeoIP_DB=$(setting_get geoip_db)
     IMPORT_IPV6=$(setting_get import_ipv6)
     local country_lines=()
     while IFS= read -r line; do
@@ -837,18 +838,175 @@ download_extra() {
     done < <(json_lines "$EXTRA_SOURCES")
 }
 
+geoip_python() {
+    if command -v python3 >/dev/null 2>&1; then
+        printf '%s\n' python3
+    elif command -v python >/dev/null 2>&1; then
+        printf '%s\n' python
+    fi
+}
+
 setup_geoip_batch() {
     cat > "$1" <<'PYEOF'
-import sys, geoip2.database
-with geoip2.database.Reader(sys.argv[1]) as reader:
+from __future__ import print_function
+import os
+import sys
+import struct
+import bisect
+
+def load_ranges(path, width):
+    data = open(path, 'rb').read()
+    rec = 8 if width == 4 else 32
+    if len(data) % rec != 0:
+        sys.stderr.write('bad range file %s\n' % path)
+        sys.exit(1)
+    count = len(data) // rec
+    begins = []
+    ends = []
+    prev = -1
+    if width == 4:
+        nums = struct.unpack('<%dI' % (count * 2), data) if count else ()
+        for i in range(count):
+            start = nums[i * 2]
+            end = nums[i * 2 + 1]
+            if start > end or start < prev:
+                sys.stderr.write('bad range order %s\n' % path)
+                sys.exit(1)
+            begins.append(start)
+            ends.append(end)
+            prev = start
+    else:
+        for i in range(count):
+            words = struct.unpack('<8I', data[i * 32:(i + 1) * 32])
+            start = (words[0] << 96) | (words[1] << 64) | (words[2] << 32) | words[3]
+            end = (words[4] << 96) | (words[5] << 64) | (words[6] << 32) | words[7]
+            if start > end or start < prev:
+                sys.stderr.write('bad range order %s\n' % path)
+                sys.exit(1)
+            begins.append(start)
+            ends.append(end)
+            prev = start
+    return begins, ends
+
+def contains(begins, ends, value):
+    i = bisect.bisect_right(begins, value) - 1
+    if i < 0:
+        return False
+    return value <= ends[i]
+
+def ipv4_to_int(text):
+    parts = text.split('.')
+    if len(parts) != 4:
+        return None
+    value = 0
+    for part in parts:
+        if not part.isdigit():
+            return None
+        octet = int(part)
+        if octet > 255:
+            return None
+        value = (value << 8) | octet
+    return value
+
+def ipv6_to_int(text):
+    if text.count('::') > 1:
+        return None
+    if '::' in text:
+        left, right = text.split('::', 1)
+        left_parts = [p for p in left.split(':') if p != '']
+        right_parts = [p for p in right.split(':') if p != '']
+        missing = 8 - len(left_parts) - len(right_parts)
+        if missing < 1:
+            return None
+        parts = left_parts + (['0'] * missing) + right_parts
+    else:
+        parts = text.split(':')
+    if len(parts) != 8:
+        return None
+    value = 0
+    for part in parts:
+        if part == '' or len(part) > 4:
+            return None
+        try:
+            group = int(part, 16)
+        except ValueError:
+            return None
+        if group > 0xFFFF:
+            return None
+        value = (value << 16) | group
+    return value
+
+def main():
+    if len(sys.argv) != 5:
+        sys.stderr.write('usage: xt_geoip.py DIR CC[,CC] IPV6 MODE\n')
+        sys.exit(1)
+    directory = sys.argv[1]
+    want_ipv6 = sys.argv[3] == '1'
+    mode = sys.argv[4]
+    if mode != 'blockonly' and mode != 'blockother':
+        sys.stderr.write('bad mode %s\n' % mode)
+        sys.exit(1)
+    countries = []
+    for raw in sys.argv[2].split(','):
+        code = raw.strip().upper()
+        if not code:
+            continue
+        if len(code) != 2 or not code.isalpha():
+            sys.stderr.write('bad country %s\n' % raw)
+            sys.exit(1)
+        countries.append(code)
+    if not countries:
+        sys.stderr.write('no countries\n')
+        sys.exit(1)
+    if not os.path.isdir(directory):
+        sys.stderr.write('GeoIP directory missing %s\n' % directory)
+        sys.exit(1)
+    books = []
+    for code in countries:
+        v4_path = os.path.join(directory, code + '.iv4')
+        if not os.path.isfile(v4_path):
+            sys.stderr.write('missing %s\n' % v4_path)
+            sys.exit(1)
+        v6_ranges = None
+        if want_ipv6:
+            v6_path = os.path.join(directory, code + '.iv6')
+            if not os.path.isfile(v6_path):
+                sys.stderr.write('missing %s\n' % v6_path)
+                sys.exit(1)
+            v6_ranges = load_ranges(v6_path, 6)
+        books.append((code, load_ranges(v4_path, 4), v6_ranges))
     for line in sys.stdin:
         ip = line.strip()
         if not ip:
             continue
-        try:
-            print(f"{ip}\t{reader.city(ip).country.iso_code}")
-        except Exception:
-            print(f"{ip}\tempty")
+        found = 'empty'
+        if ':' in ip:
+            if not want_ipv6:
+                continue
+            value = ipv6_to_int(ip)
+            if value is None:
+                continue
+            for code, _v4, v6_ranges in books:
+                if contains(v6_ranges[0], v6_ranges[1], value):
+                    found = code
+                    break
+        else:
+            value = ipv4_to_int(ip)
+            if value is None:
+                continue
+            for code, v4_ranges, _v6 in books:
+                if contains(v4_ranges[0], v4_ranges[1], value):
+                    found = code
+                    break
+        if mode == 'blockonly':
+            if found == 'empty':
+                continue
+        elif found != 'empty':
+            continue
+        print(ip)
+
+if __name__ == '__main__':
+    main()
 PYEOF
 }
 
@@ -1135,32 +1293,40 @@ CountExpiredIP=${CountExpiredIP:-0}
 countofdiffs=$(wc -l < "$blocklist_list" | tr -d ' ')
 log INFO "online ${online_count}, new ${countofdiffs}, expired ${CountExpiredIP}"
 
+geoip_filtered=0
 if [ "$useGeoIP" = "blockonly" ] || [ "$useGeoIP" = "blockother" ]; then
-    if [ ! -f "$GeoIP_DB" ] || ! command -v python3 >/dev/null 2>&1; then
+    geoip_py=$(geoip_python)
+    if [ ! -d "$GeoIP_DIR" ] || [ -z "$geoip_py" ]; then
         log WARN "GeoIP unavailable, filter off"
         useGeoIP="off"
     else
         geoip_helper="${work_tmp}/geoip_lookup.py"
         geoip_results="${work_tmp}/geoip_results.txt"
+        geoip_err="${work_tmp}/geoip_err.txt"
         setup_geoip_batch "$geoip_helper"
-        own_path="${0%/*}"
-        python3_env="${own_path}/update_blocklist_python3_env"
-        if [ -d "${python3_env}/bin" ]; then
-            # shellcheck disable=SC1091
-            source "${python3_env}/bin/activate"
-        fi
-        if ! python3 "$geoip_helper" "$GeoIP_DB" < "$blocklist_list" > "$geoip_results"; then
+        cc_csv=$(IFS=,; printf '%s' "${countries[*]}")
+        ipv6_flag=0
+        [ "$IMPORT_IPV6" = 1 ] && ipv6_flag=1
+        if ! "$geoip_py" "$geoip_helper" "$GeoIP_DIR" "$cc_csv" "$ipv6_flag" "$useGeoIP" < "$blocklist_list" > "$geoip_results" 2>"$geoip_err"; then
             log WARN "GeoIP run failed, filter off"
+            if [ -s "$geoip_err" ]; then
+                while IFS= read -r line; do
+                    [ -n "$line" ] && log WARN "GeoIP ${line}"
+                done < "$geoip_err"
+            fi
             useGeoIP="off"
         else
-            declare -A geoip_map
-            while IFS=$'\t' read -r gip gcountry; do
-                geoip_map["$gip"]="$gcountry"
-            done < "$geoip_results"
+            mv "$geoip_results" "$insert_list"
+            countadded=$(wc -l < "$insert_list" | tr -d '[:space:]')
+            countadded=${countadded:-0}
+            skipByGeoIP=$((countofdiffs - countadded))
+            geoip_filtered=1
+            log INFO "GeoIP kept ${countadded}, skipped ${skipByGeoIP}"
         fi
     fi
 fi
 
+if [ "$geoip_filtered" != 1 ]; then
 progress_start=0
 progress_end="${countofdiffs:-0}"
 while IFS= read -r BLOCKED_IP; do
@@ -1169,21 +1335,6 @@ while IFS= read -r BLOCKED_IP; do
         log DEBUG "skipping invalid IP ${BLOCKED_IP}"
         continue
     fi
-    if [ "$useGeoIP" = "blockonly" ] || [ "$useGeoIP" = "blockother" ]; then
-        request_GeoIP_result="${geoip_map[$BLOCKED_IP]:-empty}"
-        country_hit=0
-        printf '%s\n' "${countries[@]}" | grep -qi "^${request_GeoIP_result}$" && country_hit=1
-        if [ "$useGeoIP" = "blockonly" ] && [ "$country_hit" != 1 ]; then
-            skipByGeoIP=$((skipByGeoIP + 1))
-            log DEBUG "GeoIP skip ${BLOCKED_IP} ${request_GeoIP_result}"
-            continue
-        fi
-        if [ "$useGeoIP" = "blockother" ] && [ "$country_hit" = 1 ]; then
-            skipByGeoIP=$((skipByGeoIP + 1))
-            log DEBUG "GeoIP skip ${BLOCKED_IP} ${request_GeoIP_result}"
-            continue
-        fi
-    fi
     printf '%s\n' "$BLOCKED_IP" >> "$insert_list"
     countadded=$((countadded + 1))
     if [ "$PACKAGE_MODE" != 1 ] && [ "$LOGLEVEL" -eq 1 ] && [ "$PROGRESSBAR" -eq 1 ] && [ "${progress_end}" -gt 0 ]; then
@@ -1191,6 +1342,7 @@ while IFS= read -r BLOCKED_IP; do
         progressbar "$progress_start" "$progress_end"
     fi
 done < "$blocklist_list"
+fi
 
 split_accepted "$insert_list" "$insert_candidates" "$renew_candidates" "$delete_base" \
     "$renew_final" "$insert_final" "$delete_final" \

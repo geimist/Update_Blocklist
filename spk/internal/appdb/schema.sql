@@ -49,7 +49,6 @@ INSERT OR IGNORE INTO settings(key, value) VALUES
   ('progressbar', '0'),
   ('type', '0'),
   ('meta', ''),
-  ('geoip_db', '/var/db/geoip-database/GeoLite2-City.mmdb'),
   ('import_ipv6', '0');
 
 -- telemetry_enabled wird nicht hier gesetzt: Neuinstallation = 1, Update = 0.
