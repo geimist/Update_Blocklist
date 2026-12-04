@@ -1,3 +1,7 @@
+1.2.0 [2026-12-04]
+    ● fix and improve GeoIP filter
+    ● Compatibility is also provided for DSM6 (@007revad)
+
 1.1.0 [2026-11-17]
     ● initial public release
 
