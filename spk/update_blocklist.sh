@@ -1107,9 +1107,14 @@ notify_phrase() {
 }
 
 notify_dsm() {
-    local kind="$1" phrase key
+    local kind="$1" phrase key dsm
     [ "$PACKAGE_MODE" = 1 ] || return 0
     [ -x /usr/syno/bin/synodsmnotify ] || return 0
+    # Major-Version neu lesen. Die aus dem Skriptkopf ist hier nicht mehr gesetzt.
+    dsm=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION major 2>/dev/null || echo 7)
+    case "$dsm" in
+        ''|*[!0-9]*) dsm=7 ;;
+    esac
     case "$kind" in
         fail)
             key="import_failed"
