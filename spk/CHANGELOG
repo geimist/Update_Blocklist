@@ -1,4 +1,4 @@
-1.2.0 [2026-12-04]
-    ● fix and improve GeoIP filter
-    ● Compatibility is also provided for DSM6 (@007revad)
-    
+1.2.1 [2026-12-05]
+    ● Fixed scheduler PID tracking so only one schedule runs (@007revad)
+    ● Fixed DSM 6 notifications (@007revad)
+    ● Clicking the AutoBan window brings it to the front (@007revad)
