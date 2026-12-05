@@ -13,6 +13,17 @@ running() {
     kill -0 "$(cat "$PID")" 2>/dev/null
 }
 
+# Kill every autoban-scheduler.sh process except the one whose PID is in $1.
+# Catches orphans that are no longer in scheduler.pid.
+kill_strays() {
+    for p in /proc/[0-9]*; do
+        pid=${p#/proc/}
+        [ "$pid" = "$1" ] && continue
+        grep -q 'autoban-scheduler\.sh' "$p/cmdline" 2>/dev/null && kill "$pid" 2>/dev/null
+    done
+    return 0
+}
+
 case "$1" in
     start)
         mkdir -p "$PKG_VAR/log" "$PKG_VAR/tmp" "$PKG_VAR/db_backups"
@@ -30,8 +41,10 @@ case "$1" in
             "$TARGET/bin/helper/$helper" ensure-var-link >> "$log" 2>&1 || true
         fi
         if running; then
+            kill_strays "$(cat "$PID")"
             exit 0
         fi
+        kill_strays ""
         if [ -f "$log" ]; then
             lines=$(wc -l < "$log" | tr -d ' ')
             if [ "${lines:-0}" -gt 5000 ]; then
@@ -45,6 +58,7 @@ case "$1" in
         if running; then
             kill "$(cat "$PID")" 2>/dev/null || true
         fi
+        kill_strays ""
         rm -f "$PID"
         exit 0
         ;;

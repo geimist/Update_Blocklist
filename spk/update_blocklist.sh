@@ -1119,8 +1119,13 @@ notify_dsm() {
             ;;
     esac
     [ -n "$phrase" ] || return 0
-    /usr/syno/bin/synodsmnotify -c "SYNO.SDS.AutoBan.Application" @administrators \
-        "AutoBan:app:app_name" "AutoBan:app:${key}" "$phrase" || true
+    if [ "$dsm" -ge 7 ]; then
+        /usr/syno/bin/synodsmnotify -c "SYNO.SDS.AutoBan.Application" @administrators \
+            "AutoBan:app:app_name" "AutoBan:app:${key}" "$phrase" || true
+    else
+        /usr/syno/bin/synodsmnotify @administrators \
+            "$(notify_phrase app_name "")" "$phrase" || true
+    fi
 }
 
 function_exit() {

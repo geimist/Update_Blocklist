@@ -12,8 +12,15 @@ fi
 APP_DB="${PKG_VAR}/app.db"
 SCRIPT="${TARGET}/bin/update_blocklist.sh"
 PIDFILE="${PKG_VAR}/scheduler.pid"
+# Only one scheduler: if the PID file already points to a live one, exit.
+old_pid=$(cat "$PIDFILE" 2>/dev/null || true)
+if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] \
+   && grep -q 'autoban-scheduler\.sh' "/proc/${old_pid}/cmdline" 2>/dev/null; then
+    exit 0
+fi
 printf '%s\n' "$$" > "$PIDFILE"
-trap 'rm -f "$PIDFILE"; exit 0' TERM INT
+# Only remove the PID file if it still points to this process.
+trap 'p=$(cat "$PIDFILE" 2>/dev/null); [ "$p" = "$$" ] && rm -f "$PIDFILE"; exit 0' TERM INT
 
 setting() {
     sqlite3 "$APP_DB" "SELECT value FROM settings WHERE key='$1';"

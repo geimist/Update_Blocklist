@@ -1,3 +1,16 @@
+// Clicks inside the iframe never reach the DSM document, so ask the DSM window
+// to come to the front. No-op when opened standalone (not inside a DSM window).
+function raiseDsmWindow() {
+  try {
+    if (window.parent === window) return;
+    window.parent.SYNO.SDS.AutoBan.Utils.ApplicationWindow.raiseWindow();
+  } catch (e) {
+    /* parent not accessible or window not available */
+  }
+}
+document.addEventListener("mousedown", raiseDsmWindow, true);
+document.addEventListener("touchstart", raiseDsmWindow, true);
+
 const I18N = {};
 const apiBase = location.pathname.endsWith(".cgi") ? location.pathname : "";
 let telemetryInfo = null;
