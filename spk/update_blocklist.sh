@@ -42,7 +42,14 @@ META=''
 # GeoIP: off | blockonly | blockother
 useGeoIP="off"
 # Länderbereiche der DSM-Firewall. Eine Datei pro Land: CC.iv4 und CC.iv6.
-GeoIP_DIR="/var/db/geoip-database/xt_geoip"
+# DSM 6 legt sie nach /usr/share/xt_geoip, DSM 7 nach /var/db/geoip-database/xt_geoip.
+_dsm_major=$(sed -n 's/^productversion="\([0-9]*\).*/\1/p' /etc.defaults/VERSION 2>/dev/null | head -n1)
+if [ "$_dsm_major" = "6" ]; then
+    GeoIP_DIR="/usr/share/xt_geoip"
+else
+    GeoIP_DIR="/var/db/geoip-database/xt_geoip"
+fi
+unset _dsm_major
 countries=(DE CN)
 
 # Zustand über Läufe hinweg (Standalone: synosetkeyvalue schreibt diese Zeilen neu)
@@ -208,7 +215,8 @@ state_get() {
 state_set() {
     local key="$1" value="$2"
     [[ "$value" =~ ^[0-9]+$ ]] || return 1
-    sqlite3 "$APP_DB" "INSERT INTO state(key,value) VALUES('${key}','${value}') ON CONFLICT(key) DO UPDATE SET value='${value}';"
+    # DSM 6 liefert SQLite 3.10. UPSERT (ON CONFLICT DO UPDATE) gibt es erst ab 3.24.
+    sqlite3 "$APP_DB" "INSERT OR REPLACE INTO state(key,value) VALUES('${key}','${value}');"
 }
 
 state_get_text() {
@@ -218,7 +226,7 @@ state_get_text() {
 state_set_text() {
     local key="$1" value="$2"
     value=${value//\'/\'\'}
-    sqlite3 "$APP_DB" "INSERT INTO state(key,value) VALUES('${key}','${value}') ON CONFLICT(key) DO UPDATE SET value='${value}';"
+    sqlite3 "$APP_DB" "INSERT OR REPLACE INTO state(key,value) VALUES('${key}','${value}');"
 }
 
 telemetry_new_uuid() {
@@ -1062,24 +1070,21 @@ record_run() {
     dur=$(( $(epoch_ms) - STARTED_MS ))
     message=$(sql_escape "$message")
     day=$(date +%Y-%m-%d)
+    # Fensterfunktionen und UPSERT brauchen SQLite 3.25 bzw. 3.24. DSM 6 hat 3.10.
     sqlite3 "$APP_DB" <<SQL
 INSERT INTO runs(started_at,duration_ms,online_count,diffs,added,expired,geoip_skip,count_before,count_after,status,message)
 VALUES(${STARTED},${dur},${online_count},${countofdiffs},${countadded},${CountExpiredIP},${skipByGeoIP},${countbefore},${countafter},'${status}','${message}');
-INSERT INTO run_days(day, online_count, added, count_after)
-SELECT day, online_count, added_sum, count_after FROM (
-  SELECT date(started_at,'unixepoch','localtime') AS day,
-         SUM(added) OVER (PARTITION BY date(started_at,'unixepoch','localtime')) AS added_sum,
-         online_count, count_after,
-         ROW_NUMBER() OVER (
-           PARTITION BY date(started_at,'unixepoch','localtime')
-           ORDER BY started_at DESC, id DESC
-         ) AS rn
-  FROM runs
-) WHERE rn = 1
-ON CONFLICT(day) DO UPDATE SET
-  online_count = excluded.online_count,
-  count_after = excluded.count_after,
-  added = excluded.added;
+INSERT OR REPLACE INTO run_days(day, online_count, added, count_after)
+SELECT d.day,
+       (SELECT online_count FROM runs
+         WHERE date(started_at,'unixepoch','localtime') = d.day
+         ORDER BY started_at DESC, id DESC LIMIT 1),
+       (SELECT SUM(added) FROM runs
+         WHERE date(started_at,'unixepoch','localtime') = d.day),
+       (SELECT count_after FROM runs
+         WHERE date(started_at,'unixepoch','localtime') = d.day
+         ORDER BY started_at DESC, id DESC LIMIT 1)
+FROM (SELECT DISTINCT date(started_at,'unixepoch','localtime') AS day FROM runs) AS d;
 DELETE FROM runs WHERE started_at < strftime('%s','now','localtime','start of day','utc','-1 day');
 SQL
 }

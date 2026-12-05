@@ -94,8 +94,8 @@ func SetSettings(db *sql.DB, values map[string]string) error {
 	if err != nil {
 		return err
 	}
-	stmt, err := tx.Prepare(`INSERT INTO settings(key, value) VALUES(?, ?)
-		ON CONFLICT(key) DO UPDATE SET value=excluded.value`)
+	// INSERT OR REPLACE statt UPSERT: derselbe Satz läuft auch gegen SQLite 3.10 (DSM 6).
+	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO settings(key, value) VALUES(?, ?)`)
 	if err != nil {
 		tx.Rollback()
 		return err
@@ -120,8 +120,7 @@ func GetState(db *sql.DB, key string) (string, error) {
 }
 
 func SetState(db *sql.DB, key, value string) error {
-	_, err := db.Exec(`INSERT INTO state(key, value) VALUES(?, ?)
-		ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
+	_, err := db.Exec(`INSERT OR REPLACE INTO state(key, value) VALUES(?, ?)`, key, value)
 	return err
 }
 
@@ -206,25 +205,20 @@ func FoldDays(db *sql.DB) error {
 		return err
 	}
 	defer tx.Rollback()
+	// Dieselbe Faltung wie im Shell-Skript, ohne Fensterfunktionen (SQLite >= 3.25)
+	// und ohne UPSERT (SQLite >= 3.24). DSM 6 bleibt bei 3.10.
 	if _, err := tx.Exec(`
-INSERT INTO run_days(day, online_count, added, count_after)
-SELECT day, online_count, added_sum, count_after
-FROM (
-  SELECT date(started_at, 'unixepoch', 'localtime') AS day,
-         SUM(added) OVER (PARTITION BY date(started_at, 'unixepoch', 'localtime')) AS added_sum,
-         online_count,
-         count_after,
-         ROW_NUMBER() OVER (
-           PARTITION BY date(started_at, 'unixepoch', 'localtime')
-           ORDER BY started_at DESC, id DESC
-         ) AS rn
-  FROM runs
-)
-WHERE rn = 1
-ON CONFLICT(day) DO UPDATE SET
-  online_count = excluded.online_count,
-  count_after = excluded.count_after,
-  added = excluded.added`); err != nil {
+INSERT OR REPLACE INTO run_days(day, online_count, added, count_after)
+SELECT d.day,
+       (SELECT online_count FROM runs
+         WHERE date(started_at, 'unixepoch', 'localtime') = d.day
+         ORDER BY started_at DESC, id DESC LIMIT 1),
+       (SELECT SUM(added) FROM runs
+         WHERE date(started_at, 'unixepoch', 'localtime') = d.day),
+       (SELECT count_after FROM runs
+         WHERE date(started_at, 'unixepoch', 'localtime') = d.day
+         ORDER BY started_at DESC, id DESC LIMIT 1)
+FROM (SELECT DISTINCT date(started_at, 'unixepoch', 'localtime') AS day FROM runs) AS d`); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM runs WHERE started_at < strftime('%s','now','localtime','start of day','utc','-1 day')`); err != nil {
