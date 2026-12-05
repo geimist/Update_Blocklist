@@ -26,6 +26,18 @@ Ext.define("SYNO.SDS.AutoBan.MainWindow", {
         SYNO.SDS.AutoBan.Utils.ApplicationWindow = this;
     },
 
+    // Called from the page inside the iframe (see app.js): clicks inside an iframe
+    // never bubble up to the DSM document, so the page asks its window to come forward.
+    raiseWindow: function() {
+        // Only changes z-order and the active window. Deliberately not toFront(),
+        // which also calls focus() and could steal focus from an input in the iframe.
+        if (this.manager) {
+            this.manager.bringToFront(this);
+        } else {
+            this.toFront();
+        }
+    },
+
     onOpen: function() {
         SYNO.SDS.AutoBan.MainWindow.superclass.onOpen.apply(this, arguments);
     },
