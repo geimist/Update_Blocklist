@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan data",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Choose what happens to AutoBan's database, database backups and logs when it is uninstalled.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Delete the AutoBan database, database backups and logs - off by default, so a later install picks up where this one left off",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "If the data is on a USB drive it is in the <b>@appdata/AutoBan</b> folder on that drive's shared folder."
+            }
+        ]
+    }
+]

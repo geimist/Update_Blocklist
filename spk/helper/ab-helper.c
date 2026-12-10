@@ -604,6 +604,21 @@ static int copy_file(const char *src, const char *dst, time_t when, int use_src_
     return 0;
 }
 
+/*
+ * Keep the current content of "slot" under the name "keep" without copying
+ * any data: a hard link adds a second name for the same file. The later
+ * rename() then replaces "slot" atomically, so a crash never leaves the slot
+ * missing. Falls back to a real copy where the filesystem has no hard links.
+ * A full copy of the system DB (about 5 MB) was one flash write per call.
+ */
+static int keep_old(const char *slot, const char *keep)
+{
+    unlink(keep);
+    if (link(slot, keep) == 0)
+        return 0;
+    return copy_file(slot, keep, 0, 1);
+}
+
 static int snapshot(const char *dst)
 {
     char tmp[PATH_MAX];
@@ -737,11 +752,14 @@ static void cmd_backup(void)
     snprintf(path_b, sizeof path_b, "%s/.cascade-b", backup_dir);
     snprintf(slot, sizeof slot, "%s/latest.db", backup_dir);
     if (stat(slot, &st) == 0) {
-        if (copy_file(slot, path_a, 0, 1) != 0)
+        if (keep_old(slot, path_a) != 0)
             die("backup rotation failed");
         disp = path_a;
     }
-    if (copy_file(incoming, slot, 0, 1) != 0)
+    /* incoming.db is a finished snapshot: move it into place instead of copying it */
+    /* best effort: FAT/exFAT/NTFS shares have fixed permissions and may refuse chmod */
+    (void)chmod(incoming, 0644);
+    if (rename(incoming, slot) != 0)
         die("latest backup failed");
     alt = path_b;
     for (i = 0; i < 4; i++) {
@@ -755,12 +773,11 @@ static void cmd_backup(void)
         if (missing && errno != ENOENT)
             die_errno("backup slot");
         if (!missing) {
-            if (copy_file(slot, alt, 0, 1) != 0)
+            if (keep_old(slot, alt) != 0)
                 die("backup rotation failed");
         }
-        if (copy_file(disp, slot, 0, 1) != 0)
+        if (rename(disp, slot) != 0)
             die("backup rotation failed");
-        unlink(disp);
         if (missing) {
             disp = NULL;
         } else {

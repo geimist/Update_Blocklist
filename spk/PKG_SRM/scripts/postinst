@@ -1,0 +1,55 @@
+#!/bin/sh
+# SRM 1.x (DSM 5 based). Scripts run as root here. There is no conf/privilege support,
+# so the helper must be made setuid root by this script.
+PKGDIR="/var/packages/${SYNOPKG_PKGNAME}"
+# var is a link to etc (internal flash) or, if the user chose it, to a folder on a USB
+# drive. Always go through var, never straight to etc.
+VAR="${PKGDIR}/var"
+DEST="${SYNOPKG_PKGDEST:-${PKGDIR}/target}"
+
+# ab-api and ab-helper use /var/packages/<pkg>/var
+if [ ! -e "${PKGDIR}/var" ] && [ ! -L "${PKGDIR}/var" ]; then
+    ln -s etc "${PKGDIR}/var"
+fi
+
+# Where to keep the data. The wizard only sets pkgwizard_data_on_usb on install (and on
+# upgrade if the wizard is shown), so an unset value keeps the earlier choice.
+if [ -r "$(dirname "$0")/srm-datadir" ]; then
+    . "$(dirname "$0")/srm-datadir"
+    case "${pkgwizard_data_on_usb:-}" in
+        true)  : > "${PKGDIR}/data_on_usb" ;;
+        false) srm_datadir_use_internal "$PKGDIR" || true ;;
+    esac
+    srm_datadir_apply "$PKGDIR"
+fi
+
+mkdir -p "$VAR/log" "$VAR/db_backups" "$VAR/tmp" "$VAR/perf"
+chmod 755 "$DEST/ui/index.cgi" "$DEST"/bin/ui-bin/ab-api-* 2>/dev/null || true
+chown 0:0 "$DEST"/bin/helper/ab-helper-* 2>/dev/null || true
+chmod 4755 "$DEST"/bin/helper/ab-helper-* 2>/dev/null || true
+if [ -f "$DEST/share/schema.sql" ]; then
+    existed=0
+    [ -f "$VAR/app.db" ] && existed=1
+    sqlite3 "$VAR/app.db" < "$DEST/share/schema.sql"
+    if [ "$existed" = 1 ]; then
+        sqlite3 "$VAR/app.db" "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','0');"
+    else
+        sqlite3 "$VAR/app.db" "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','1');"
+    fi
+fi
+# ab-api (web UI) does not run as root on SRM and must open app.db.
+chmod 777 "$VAR" 2>/dev/null || true
+chmod 666 "$VAR/app.db" 2>/dev/null || true
+
+# Static bash for the script shebangs (SRM has no /bin/bash)
+if [ -r "$(dirname "$0")/srm-bash" ]; then
+    . "$(dirname "$0")/srm-bash"
+    srm_bash_link "$DEST" || true
+fi
+
+# Package Center on SRM only shows screenshots that are in its cache
+if [ -r "$(dirname "$0")/srm-screenshots" ]; then
+    . "$(dirname "$0")/srm-screenshots"
+    srm_screenshots
+fi
+exit 0

@@ -1,4 +1,3 @@
-1.2.1 [2026-12-05]
-    ● Fixed scheduler PID tracking so only one schedule runs (@007revad)
-    ● Fixed DSM 6 notifications (@007revad)
-    ● Clicking the AutoBan window brings it to the front (@007revad)
+1.2.2 [2026-12-10]
+    ● Updated SRM support with option during installation do store the database and logs on a USB drive (@007revad)
+    ● Reduced the amount of data written to disk after each blocklist update - important for SRM where the eMMC has a limited lifespan (@007revad)

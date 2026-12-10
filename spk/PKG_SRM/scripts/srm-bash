@@ -1,0 +1,16 @@
+# Sourced by postinst and start-stop-status.
+# SRM 1.x has no /bin/bash, and /bin is a system folder (Security Advisor reports changes there).
+# The package ships static bash binaries in bin/. The first line of update_blocklist.sh and
+# autoban-scheduler.sh points at bin/bash, which this links to the binary for the router's CPU.
+# usage: srm_bash_link <package target dir>
+srm_bash_link() {
+    _dest="$1"
+    case "$(uname -m)" in
+        aarch64|arm64) _b=bash-aarch64-static ;;
+        *) _b=bash-armv7-hf-static ;;
+    esac
+    [ -f "$_dest/bin/$_b" ] || return 1
+    chmod 755 "$_dest/bin/$_b" 2>/dev/null || true
+    ln -sf "$_b" "$_dest/bin/bash" || return 1
+    [ -x "$_dest/bin/bash" ]
+}
