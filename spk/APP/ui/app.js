@@ -705,7 +705,12 @@ document.getElementById("run").addEventListener("click", async () => {
     notice(t("lang_run_started"));
     await watchRun();
   } catch (err) {
-    notice(err.status === 409 ? t("lang_run_busy") : t("lang_error") + ": " + err.message);
+    if (err.status === 409) {
+      notice(t("lang_run_busy"));
+      await watchRun();
+    } else {
+      notice(t("lang_error") + ": " + err.message);
+    }
   }
 });
 
@@ -757,7 +762,12 @@ document.getElementById("clearblock").addEventListener("click", async () => {
     notice(text);
     await refresh();
   } catch (err) {
-    notice(err.status === 409 ? t("lang_run_busy") : t("lang_error") + ": " + err.message);
+    if (err.status === 409) {
+      notice(t("lang_run_busy"));
+      await watchRun();
+    } else {
+      notice(t("lang_error") + ": " + err.message);
+    }
   }
 });
 
