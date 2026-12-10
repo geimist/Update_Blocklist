@@ -209,7 +209,7 @@ INSERT OR IGNORE INTO settings(key, value) VALUES
   ('source_url','https://lists.blocklist.de/lists/all.txt'),('extra_sources','[]'),
   ('delete_ip_after','7'),('loglevel','1'),('geoip_mode','off'),
   ('geoip_countries','["DE","CN"]'),('max_attempts','5'),
-  ('fail_alert_after','3'),('recovery_alert_after','6'),('notify_lang','ger'),
+  ('fail_alert_after','3'),('recovery_alert_after','6'),('notify_lang','auto'),
   ('scheduler_enabled','1'),('debug_perf','0'),('deny','1'),
   ('progressbar','0'),('type','0'),('meta',''),
   ('import_ipv6','0');
@@ -1133,7 +1133,11 @@ SQL
 # liest das Skript aus msg_* in der gewählten Sprache und übergibt ihn als Argument.
 notify_phrase() {
     local key="$1" arg="$2" lang file line val
-    lang="${NOTIFY_LANG:-ger}"
+    lang="${NOTIFY_LANG:-auto}"
+    # auto: the "maillang" value in /etc/synoinfo.conf (the system notification language)
+    if [ "$lang" = auto ]; then
+        lang=$(sed -n 's/^maillang="\{0,1\}\([a-z]*\)"\{0,1\}$/\1/p' /etc/synoinfo.conf 2>/dev/null | head -n 1)
+    fi
     file="${PKG_TARGET}/ui/texts/${lang}/strings"
     [ -f "$file" ] || file="${PKG_TARGET}/ui/texts/enu/strings"
     [ -f "$file" ] || file="${PKG_TARGET}/ui/texts/ger/strings"

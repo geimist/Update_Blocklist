@@ -1,6 +1,6 @@
 1.2.2 [2026-12-11]
-    ● Added an auto option for the desktop notification language setting. auto is the default where Autoban uses the user's DSM/SRM Notification Language setting (@007revad)
-    ● Updated SRM support with option during installation do store the database and logs on a USB drive (@007revad)
+    ● Added an auto option for the desktop notification language setting. auto is now the default for new installations and gets the user's DSM/SRM Notification Language setting (@007revad)
+    ● Updated SRM support with option during installation and upgrades to store the database and logs on a USB drive (@007revad)
     ● Reduced the amount of data written to disk after each blocklist update - important for SRM where the eMMC has a limited lifespan (@007revad)
 
 1.2.1 [2026-12-05]
