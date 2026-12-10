@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "AutoBan data location",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan keeps its database, database backups and logs either on the router's internal flash storage (the default) or on a connected USB drive. Every run rewrites several MB, which adds wear to the flash. <br>Choose what to do with them:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Copy to USB.</b> Copy the database, backups and logs to a connected USB drive and use them from there.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Back to internal storage.</b> Copy the database, backups and logs from the USB drive back to the router's internal storage and use them from there. The copy on the USB drive is left where it is.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Do nothing.</b> Keep the data where it is now.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "On a USB drive the data is stored in a <b>@appdata/AutoBan</b> folder on the drive's share. If that folder already exists on the drive it is used as it is and the current database is not copied over it. If the drive is not connected when AutoBan starts, AutoBan uses internal storage until the drive is back."
+            }
+        ]
+    }
+]

@@ -16,9 +16,28 @@ fi
 # upgrade if the wizard is shown), so an unset value keeps the earlier choice.
 if [ -r "$(dirname "$0")/srm-datadir" ]; then
     . "$(dirname "$0")/srm-datadir"
+    # Upgrade: preupgrade saved the "data on USB" choice because SRM removes the marker.
+    # Only a stamp from the last 10 minutes counts, so a leftover cannot affect a later install.
+    if [ -f /tmp/autoban-data-on-usb ]; then
+        stamp=$(cat /tmp/autoban-data-on-usb 2>/dev/null)
+        now=$(date +%s)
+        case "$stamp" in
+            ''|*[!0-9]*) ;;
+            *) [ $((now - stamp)) -ge 0 ] && [ $((now - stamp)) -lt 600 ] && : > "${PKGDIR}/data_on_usb" ;;
+        esac
+        rm -f /tmp/autoban-data-on-usb
+    fi
     case "${pkgwizard_data_on_usb:-}" in
         true)  : > "${PKGDIR}/data_on_usb" ;;
         false) srm_datadir_use_internal "$PKGDIR" || true ;;
+    esac
+    # Upgrade wizard: radio buttons "copy to USB", "back to internal" and "do nothing" (the
+    # default). Neither of the first two (or unset) keeps the current location, both is
+    # ambiguous so nothing is changed.
+    case "${pkgwizard_copy_to_usb:-}:${pkgwizard_move_to_internal:-}" in
+        true:true) ;;
+        true:*)    : > "${PKGDIR}/data_on_usb" ;;
+        *:true)    srm_datadir_use_internal "$PKGDIR" || true ;;
     esac
     srm_datadir_apply "$PKGDIR"
 fi

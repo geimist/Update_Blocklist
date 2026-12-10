@@ -1,2 +1,13 @@
 #!/bin/sh
+# SRM deletes /var/packages/<pkg>/data_on_usb and the var link while it replaces the package
+# during an upgrade. Remember the choice in RAM (/tmp, no flash write) for postinst.
+PKGDIR="/var/packages/${SYNOPKG_PKGNAME:-AutoBan}"
+rm -f /tmp/autoban-data-on-usb
+case "$(readlink "$PKGDIR/var" 2>/dev/null)" in
+    /volumeUSB[0-9]*/usbshare*/@appdata/*) usb=1 ;;
+    *) usb=0 ;;
+esac
+if [ -f "$PKGDIR/data_on_usb" ] || [ "$usb" = 1 ]; then
+    date +%s > /tmp/autoban-data-on-usb
+fi
 exit 0

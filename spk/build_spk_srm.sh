@@ -71,9 +71,33 @@ run_tar() {
         tar "$@"
     fi
 }
+# SRM hat kein /bin/bash. Das Paket bringt statische bash-Binaries mit (PKG_SRM/bash), und
+# srm_bash_link (scripts/srm-bash) verlinkt bin/bash beim Installieren/Starten auf die passende.
+# Die beiden Skripte bekommen dafuer den SRM-Shebang. Das passiert nur in einer Kopie von APP,
+# damit die DSM-Pakete (build_spk.sh) unveraendert #!/bin/bash behalten.
+app="$stage/app"
+mkdir -p "$app"
+cp -R "$root/APP/." "$app/"
+for b in bash-armv7-hf-static bash-aarch64-static; do
+    if [ ! -f "$root/$pkg_dir/bash/$b" ]; then
+        echo "$pkg_dir/bash/$b fehlt" >&2
+        exit 1
+    fi
+    cp "$root/$pkg_dir/bash/$b" "$app/bin/$b"
+    chmod 755 "$app/bin/$b"
+done
+mkdir -p "$app/share/bash"
+for f in COPYING COPYRIGHT-musl bash.txt build-bash.sh; do
+    [ ! -f "$root/$pkg_dir/bash/$f" ] || cp "$root/$pkg_dir/bash/$f" "$app/share/bash/$f"
+done
+for f in update_blocklist.sh autoban-scheduler.sh; do
+    sed -i.bak '1s|^#!.*|#!/var/packages/AutoBan/target/bin/bash|' "$app/bin/$f"
+    rm -f "$app/bin/$f.bak"
+    head -1 "$app/bin/$f" | grep -q '^#!/var/packages/AutoBan/target/bin/bash$' || { echo "shebang in $f nicht gesetzt" >&2; exit 1; }
+done
 # shellcheck disable=SC2086
 run_tar $tar_opts --exclude='.DS_Store' --exclude='._*' \
-    -C "$root/APP" -czf "$stage/package.tgz" .
+    -C "$app" -czf "$stage/package.tgz" .
 (
     cd "$stage"
     # shellcheck disable=SC2086
