@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan-adatok",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Válassza ki, mi történjen az AutoBan adatbázisával, adatbázis-mentéseivel és naplóival az eltávolításkor.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Az AutoBan adatbázisának, adatbázis-mentéseinek és naplóinak törlése - alapértelmezés szerint kikapcsolva, így egy későbbi telepítés ott folytatja, ahol ez abbahagyta",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Ha az adatok USB-meghajtón vannak, a meghajtó megosztott mappájának <b>@appdata/AutoBan</b> mappájában találhatók."
+            }
+        ]
+    }
+]

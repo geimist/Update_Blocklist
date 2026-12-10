@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Placering af AutoBan-data",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan gemmer sin database, databasesikkerhedskopier og logfiler enten i routerens interne flashlager (standard) eller på et tilsluttet USB-drev. Hver kørsel omskriver flere MB, hvilket slider på flashhukommelsen. <br>Vælg, hvad der skal ske med dem:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Kopiér til USB.</b> Kopiér databasen, sikkerhedskopierne og logfilerne til et tilsluttet USB-drev, og brug dem derfra.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Tilbage til internt lager.</b> Kopiér databasen, sikkerhedskopierne og logfilerne fra USB-drevet tilbage til routerens interne lager, og brug dem derfra. Kopien på USB-drevet bliver liggende.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Gør ingenting.</b> Behold dataene, hvor de er nu.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "På et USB-drev gemmes dataene i en mappe <b>@appdata/AutoBan</b> på drevets share. Hvis mappen allerede findes på drevet, bruges den, som den er, og den nuværende database kopieres ikke ind over den. Hvis drevet ikke er tilsluttet, når AutoBan starter, bruger AutoBan det interne lager, indtil drevet er tilbage."
+            }
+        ]
+    }
+]

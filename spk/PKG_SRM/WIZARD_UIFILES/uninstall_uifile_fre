@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "Données d'AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Choisissez ce qu'il advient de la base de données, des sauvegardes de la base et des journaux d'AutoBan lors de la désinstallation.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Supprimer la base de données, les sauvegardes et les journaux d'AutoBan - désactivé par défaut, afin qu'une installation ultérieure reprenne là où celle-ci s'est arrêtée",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Si les données se trouvent sur un lecteur USB, elles sont dans le dossier <b>@appdata/AutoBan</b> du dossier partagé de ce lecteur."
+            }
+        ]
+    }
+]

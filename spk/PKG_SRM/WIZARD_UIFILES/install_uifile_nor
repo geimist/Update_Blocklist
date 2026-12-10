@@ -1,0 +1,24 @@
+[
+    {
+        "step_title": "Plassering av AutoBan-data",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "AutoBan lagrer som standard databasen, databasesikkerhetskopiene og loggene i ruterens interne flashlagring. Hver kjøring skriver om flere MB der, noe som sliter på flashminnet.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_data_on_usb",
+                        "desc": "Lagre heller AutoBan-databasen, sikkerhetskopiene og loggene på en tilkoblet USB-stasjon - av som standard",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Dataene lagres i en mappe <b>@appdata/AutoBan</b> på USB-stasjonens deling. Hvis stasjonen ikke er tilkoblet når AutoBan starter, bruker AutoBan intern lagring til stasjonen er tilbake."
+            },
+            {
+                "desc": "Hvis du krysser av for dette og ingen USB-stasjon er tilkoblet ennå, starter AutoBan på intern lagring og bytter til USB-stasjonen ved neste oppstart med stasjonen tilkoblet."
+            }
+        ]
+    }
+]

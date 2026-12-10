@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Umístění dat AutoBan",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan ukládá databázi, zálohy databáze a protokoly buď do interní paměti flash routeru (výchozí), nebo na připojený disk USB. Každé spuštění přepíše několik MB, což opotřebovává paměť flash. <br>Vyberte, co s nimi udělat:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Kopírovat na USB.</b> Zkopíruje databázi, zálohy a protokoly na připojený disk USB a bude je používat odtud.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Zpět do interního úložiště.</b> Zkopíruje databázi, zálohy a protokoly z disku USB zpět do interního úložiště routeru a bude je používat odtud. Kopie na disku USB zůstane, kde je.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Nedělat nic.</b> Data zůstanou tam, kde jsou nyní.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "Na disku USB se data ukládají do složky <b>@appdata/AutoBan</b> na sdílené složce disku. Pokud tato složka na disku již existuje, použije se tak, jak je, a současná databáze se do ní nekopíruje. Pokud disk není při spuštění AutoBan připojen, AutoBan používá interní úložiště, dokud se disk nevrátí."
+            }
+        ]
+    }
+]

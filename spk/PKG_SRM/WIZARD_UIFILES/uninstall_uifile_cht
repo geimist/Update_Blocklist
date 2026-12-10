@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan 資料",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "選擇解除安裝 AutoBan 時如何處理其資料庫、資料庫備份和記錄檔。",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "刪除 AutoBan 資料庫、資料庫備份和記錄檔 - 預設關閉，以便日後重新安裝時可從此次停止的地方繼續",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "如果資料位於 USB 磁碟機上，則位於該磁碟機共用資料夾中的 <b>@appdata/AutoBan</b> 資料夾內。"
+            }
+        ]
+    }
+]

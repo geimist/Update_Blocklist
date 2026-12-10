@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "Datos de AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Elija qué ocurre con la base de datos, las copias de seguridad de la base de datos y los registros de AutoBan cuando se desinstale.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Eliminar la base de datos, las copias de seguridad y los registros de AutoBan - desactivado de forma predeterminada, para que una instalación posterior continúe donde esta se quedó",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Si los datos están en una unidad USB, se encuentran en la carpeta <b>@appdata/AutoBan</b> de la carpeta compartida de esa unidad."
+            }
+        ]
+    }
+]

@@ -1,0 +1,24 @@
+[
+    {
+        "step_title": "Posizione dei dati di AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Per impostazione predefinita AutoBan conserva il database, i backup del database e i log nella memoria flash interna del router. A ogni esecuzione vengono riscritti diversi MB, il che consuma la memoria flash.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_data_on_usb",
+                        "desc": "Conserva invece il database, i backup e i log di AutoBan su un'unità USB collegata - disattivato per impostazione predefinita",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "I dati vengono salvati in una cartella <b>@appdata/AutoBan</b> nella condivisione dell'unità USB. Se l'unità non è collegata all'avvio di AutoBan, AutoBan usa la memoria interna finché l'unità non è di nuovo disponibile."
+            },
+            {
+                "desc": "Se selezioni la casella e non è ancora collegata alcuna unità USB, AutoBan si avvia con la memoria interna e passa all'unità USB al successivo avvio con l'unità collegata."
+            }
+        ]
+    }
+]

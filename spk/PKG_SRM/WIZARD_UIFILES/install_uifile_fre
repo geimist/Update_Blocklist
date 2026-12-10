@@ -1,0 +1,24 @@
+[
+    {
+        "step_title": "Emplacement des données d'AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Par défaut, AutoBan conserve sa base de données, les sauvegardes de la base et les journaux dans la mémoire flash interne du routeur. Chaque exécution y réécrit plusieurs Mo, ce qui use la mémoire flash.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_data_on_usb",
+                        "desc": "Conserver plutôt la base de données, les sauvegardes et les journaux d'AutoBan sur un lecteur USB connecté - désactivé par défaut",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Les données sont stockées dans un dossier <b>@appdata/AutoBan</b> sur le partage du lecteur USB. Si le lecteur n'est pas connecté au démarrage d'AutoBan, AutoBan utilise le stockage interne jusqu'au retour du lecteur."
+            },
+            {
+                "desc": "Si vous cochez la case alors qu'aucun lecteur USB n'est encore connecté, AutoBan démarre sur le stockage interne et passe sur le lecteur USB au prochain démarrage avec le lecteur connecté."
+            }
+        ]
+    }
+]

@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan verileri",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "AutoBan kaldırılırken veritabanına, veritabanı yedeklerine ve günlüklere ne olacağını seçin.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "AutoBan veritabanını, veritabanı yedeklerini ve günlükleri sil - varsayılan olarak kapalı, böylece daha sonraki bir kurulum bunun bıraktığı yerden devam eder",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Veriler bir USB sürücüsündeyse, o sürücünün paylaşımlı klasöründeki <b>@appdata/AutoBan</b> klasöründedir."
+            }
+        ]
+    }
+]

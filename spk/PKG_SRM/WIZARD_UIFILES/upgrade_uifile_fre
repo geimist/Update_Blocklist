@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Emplacement des données d'AutoBan",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan conserve sa base de données, les sauvegardes de la base et les journaux soit dans la mémoire flash interne du routeur (par défaut), soit sur un lecteur USB connecté. Chaque exécution réécrit plusieurs Mo, ce qui use la mémoire flash. <br>Choisissez ce qu'il faut en faire :",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Copier vers l'USB.</b> Copier la base de données, les sauvegardes et les journaux sur un lecteur USB connecté et les utiliser à partir de là.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Retour au stockage interne.</b> Copier la base de données, les sauvegardes et les journaux du lecteur USB vers le stockage interne du routeur et les utiliser à partir de là. La copie sur le lecteur USB est laissée en place.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Ne rien faire.</b> Conserver les données là où elles sont actuellement.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "Sur un lecteur USB, les données sont stockées dans un dossier <b>@appdata/AutoBan</b> sur le partage du lecteur. Si ce dossier existe déjà sur le lecteur, il est utilisé tel quel et la base de données actuelle n'est pas copiée par-dessus. Si le lecteur n'est pas connecté au démarrage d'AutoBan, AutoBan utilise le stockage interne jusqu'au retour du lecteur."
+            }
+        ]
+    }
+]

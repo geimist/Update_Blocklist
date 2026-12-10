@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan のデータ",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "AutoBan をアンインストールするときに、データベース、データベースのバックアップ、ログをどうするかを選択します。",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "AutoBan のデータベース、データベースのバックアップ、ログを削除する - 既定ではオフ。後で再インストールしたときに、今回の続きから使えます",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "データが USB ドライブにある場合は、そのドライブの共有フォルダー内の <b>@appdata/AutoBan</b> フォルダーにあります。"
+            }
+        ]
+    }
+]

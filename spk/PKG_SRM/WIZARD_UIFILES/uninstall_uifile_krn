@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan 데이터",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "AutoBan을 제거할 때 데이터베이스, 데이터베이스 백업 및 로그를 어떻게 처리할지 선택하십시오.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "AutoBan 데이터베이스, 데이터베이스 백업 및 로그 삭제 - 기본적으로 꺼짐, 나중에 다시 설치하면 이번에 멈춘 곳에서 이어서 사용할 수 있습니다",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "데이터가 USB 드라이브에 있으면 해당 드라이브의 공유 폴더 안 <b>@appdata/AutoBan</b> 폴더에 있습니다."
+            }
+        ]
+    }
+]

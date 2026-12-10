@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan-data",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Vælg, hvad der sker med AutoBans database, databasesikkerhedskopier og logfiler, når det afinstalleres.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Slet AutoBan-databasen, databasesikkerhedskopierne og logfilerne - slået fra som standard, så en senere installation fortsætter, hvor denne slap",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Hvis dataene ligger på et USB-drev, findes de i mappen <b>@appdata/AutoBan</b> i drevets delte mappe."
+            }
+        ]
+    }
+]

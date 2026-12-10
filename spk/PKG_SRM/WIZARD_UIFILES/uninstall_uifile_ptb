@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "Dados do AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Escolha o que acontece com o banco de dados, os backups do banco de dados e os logs do AutoBan quando ele for desinstalado.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Excluir o banco de dados, os backups e os logs do AutoBan - desativado por padrão, para que uma instalação posterior continue de onde esta parou",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Se os dados estiverem em uma unidade USB, eles ficam na pasta <b>@appdata/AutoBan</b> da pasta compartilhada dessa unidade."
+            }
+        ]
+    }
+]

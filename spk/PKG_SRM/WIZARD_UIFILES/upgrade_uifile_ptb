@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Local dos dados do AutoBan",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "O AutoBan mantém seu banco de dados, os backups do banco de dados e os logs no armazenamento flash interno do roteador (padrão) ou em uma unidade USB conectada. Cada execução regrava vários MB, o que desgasta a memória flash. <br>Escolha o que fazer com eles:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Copiar para USB.</b> Copia o banco de dados, os backups e os logs para uma unidade USB conectada e os usa a partir dela.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Voltar ao armazenamento interno.</b> Copia o banco de dados, os backups e os logs da unidade USB de volta para o armazenamento interno do roteador e os usa a partir dele. A cópia na unidade USB é mantida onde está.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Não fazer nada.</b> Mantém os dados onde estão agora.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "Em uma unidade USB, os dados são armazenados em uma pasta <b>@appdata/AutoBan</b> no compartilhamento da unidade. Se essa pasta já existir na unidade, ela é usada como está e o banco de dados atual não é copiado sobre ela. Se a unidade não estiver conectada quando o AutoBan iniciar, o AutoBan usa o armazenamento interno até a unidade voltar."
+            }
+        ]
+    }
+]

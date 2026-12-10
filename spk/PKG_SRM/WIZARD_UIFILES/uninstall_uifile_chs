@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan 数据",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "选择卸载 AutoBan 时如何处理其数据库、数据库备份和日志。",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "删除 AutoBan 数据库、数据库备份和日志 - 默认关闭，这样以后重新安装时可以从此次停止的地方继续",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "如果数据在 USB 驱动器上，则位于该驱动器共享文件夹中的 <b>@appdata/AutoBan</b> 文件夹内。"
+            }
+        ]
+    }
+]

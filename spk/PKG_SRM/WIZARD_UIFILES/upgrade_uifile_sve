@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Plats för AutoBan-data",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan lagrar sin databas, databassäkerhetskopior och loggar antingen i routerns interna flashminne (standard) eller på en ansluten USB-enhet. Varje körning skriver om flera MB, vilket sliter på flashminnet. <br>Välj vad som ska göras med dem:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Kopiera till USB.</b> Kopiera databasen, säkerhetskopiorna och loggarna till en ansluten USB-enhet och använd dem därifrån.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Tillbaka till internt minne.</b> Kopiera databasen, säkerhetskopiorna och loggarna från USB-enheten tillbaka till routerns interna minne och använd dem därifrån. Kopian på USB-enheten lämnas kvar.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Gör ingenting.</b> Behåll data där den finns nu.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "På en USB-enhet lagras data i en mapp <b>@appdata/AutoBan</b> på enhetens delning. Om mappen redan finns på enheten används den som den är och den nuvarande databasen kopieras inte över den. Om enheten inte är ansluten när AutoBan startar använder AutoBan det interna minnet tills enheten är tillbaka."
+            }
+        ]
+    }
+]

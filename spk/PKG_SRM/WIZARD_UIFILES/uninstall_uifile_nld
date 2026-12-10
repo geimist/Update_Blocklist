@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan-gegevens",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Kies wat er met de database, databaseback-ups en logboeken van AutoBan gebeurt wanneer het wordt gedeïnstalleerd.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "De AutoBan-database, databaseback-ups en logboeken verwijderen - standaard uit, zodat een latere installatie verdergaat waar deze is gebleven",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Als de gegevens op een USB-schijf staan, bevinden ze zich in de map <b>@appdata/AutoBan</b> van de gedeelde map van die schijf."
+            }
+        ]
+    }
+]
