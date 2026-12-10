@@ -686,10 +686,12 @@ async function watchRun() {
     const running = await refreshStatus();
     if (running) saw = true;
     if (saw && !running) {
+      notice("");
       await refresh();
       return;
     }
     if (!saw && i >= 4) {
+      notice("");
       await refresh();
       return;
     }
