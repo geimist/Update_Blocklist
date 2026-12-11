@@ -1,7 +1,7 @@
 #!/bin/sh
 # Packt AutoBan_SRM_<version>.spk (SRM 1.x)
-# ./build_spk_srm.sh 1.2.1
-# ./build_spk_srm.sh -v=1.2.1
+# ./build_spk_srm.sh 1.2.2
+# ./build_spk_srm.sh -v=1.2.2
 # DSM 6/7 pakete: build_spk.sh
 
 set -eu
