@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "Dane AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Wybierz, co stanie się z bazą danych, kopiami zapasowymi bazy i dziennikami AutoBan po odinstalowaniu.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Usuń bazę danych, kopie zapasowe i dzienniki AutoBan - domyślnie wyłączone, aby późniejsza instalacja kontynuowała od miejsca, w którym zakończyła się ta",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Jeśli dane znajdują się na dysku USB, są w folderze <b>@appdata/AutoBan</b> w folderze udostępnionym tego dysku."
+            }
+        ]
+    }
+]

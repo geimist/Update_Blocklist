@@ -59,6 +59,23 @@ func TestFileKV(t *testing.T) {
 	}
 }
 
+func TestFileKVParseUnquoted(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "VERSION")
+	data := "majorversion=5\nbuildphase=\"hotfix\"\nbuildnumber=9366\nproductversion=1.3.2\r\nsmallfixnumber = 3\n"
+	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		"productversion": "1.3.2", "buildnumber": "9366", "buildphase": "hotfix",
+		"smallfixnumber": "3", "major": "",
+	} {
+		if got := fileKVParse(path, key); got != want {
+			t.Fatalf("%s: got %q want %q", key, got, want)
+		}
+	}
+}
+
 func TestStateAndSuccess(t *testing.T) {
 	dir := t.TempDir()
 	db, err := appdb.Open(filepath.Join(dir, "app.db"))

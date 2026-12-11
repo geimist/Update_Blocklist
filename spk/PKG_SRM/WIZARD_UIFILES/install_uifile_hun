@@ -1,0 +1,24 @@
+[
+    {
+        "step_title": "Az AutoBan-adatok helye",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Az AutoBan alapértelmezés szerint az adatbázist, az adatbázis-mentéseket és a naplókat az útválasztó belső flash tárhelyén tárolja. Minden futás során több MB íródik felül, ami kopatja a flash memóriát.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_data_on_usb",
+                        "desc": "Az AutoBan adatbázisát, mentéseit és naplóit inkább egy csatlakoztatott USB-meghajtón tárolja - alapértelmezés szerint kikapcsolva",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Az adatok az USB-meghajtó megosztásán lévő <b>@appdata/AutoBan</b> mappában tárolódnak. Ha a meghajtó nincs csatlakoztatva az AutoBan indulásakor, az AutoBan a belső tárhelyet használja, amíg a meghajtó vissza nem tér."
+            },
+            {
+                "desc": "Ha bejelöli a négyzetet, és még nincs USB-meghajtó csatlakoztatva, az AutoBan a belső tárhellyel indul, és a következő, csatlakoztatott meghajtóval történő induláskor átvált az USB-meghajtóra."
+            }
+        ]
+    }
+]

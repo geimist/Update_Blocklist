@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "Data AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Vyberte, co se stane s databází, zálohami databáze a protokoly AutoBan při odinstalaci.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Smazat databázi, zálohy databáze a protokoly AutoBan - ve výchozím nastavení vypnuto, aby pozdější instalace navázala tam, kde tato skončila",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Pokud jsou data na disku USB, nacházejí se ve složce <b>@appdata/AutoBan</b> ve sdílené složce tohoto disku."
+            }
+        ]
+    }
+]

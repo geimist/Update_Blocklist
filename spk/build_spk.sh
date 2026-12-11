@@ -3,8 +3,8 @@
 #
 # Aufruf:
 #   ./build_spk.sh [version] [--dsm6|--dsm7]
-#   ./build_spk.sh --dsm6 1.2.0
-#   ./build_spk.sh -v=1.2.0 --dsm7
+#   ./build_spk.sh --dsm6 1.2.2
+#   ./build_spk.sh -v=1.2.2 --dsm7
 #
 # Ohne Schalter oder mit --dsm7: INFO für DSM 7
 #   os_min_ver="7.0-40000"

@@ -15,7 +15,7 @@ var blocklistTypes = map[string]bool{
 }
 
 var notifyLangs = map[string]bool{
-	"ger": true, "enu": true, "fre": true, "ita": true, "spn": true, "nld": true,
+	"auto": true, "ger": true, "enu": true, "fre": true, "ita": true, "spn": true, "nld": true,
 	"rus": true, "plk": true, "csy": true, "hun": true, "ptg": true, "ptb": true,
 	"dan": true, "nor": true, "sve": true, "trk": true, "chs": true, "cht": true,
 	"jpn": true, "krn": true,

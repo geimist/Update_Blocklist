@@ -1,0 +1,35 @@
+# Sourced by postinst and start-stop-status. SRM only.
+#
+# SRM's Package Center only shows screenshots that are already in its cache:
+#   /tmp/pkglist.tmp/icon/INST/<package>/<version>/screen_<n>.png   (n starts at 0)
+# SRM does not download them for community packages, and /tmp is cleared on a reboot,
+# so copy the screenshots bundled in the package. They live in target/ui/screenshots as
+# <anything>_<N>.png with N starting at 1: screenshot_1.png becomes screen_0.png.
+srm_screenshots() {
+    _pkg="${SYNOPKG_PKGNAME}"
+    _src="/var/packages/${_pkg}/target/ui/screenshots"
+    [ -d "$_src" ] || return 0
+
+    _ver=$(grep '^version=' "/var/packages/${_pkg}/INFO" 2>/dev/null | cut -d'"' -f2)
+    [ -n "$_ver" ] || _ver="${SYNOPKG_PKGVER}"
+    # These become path components, so keep them boring
+    case "$_ver" in ""|.*|*[!A-Za-z0-9._+-]*) return 0 ;; esac
+
+    _dst="/tmp/pkglist.tmp/icon/INST/${_pkg}/${_ver}"
+    mkdir -p "$_dst" && chmod 777 "$_dst" || return 0
+
+    for _f in "$_src"/*.png; do
+        [ -f "$_f" ] || continue
+        _n="${_f##*_}"; _n="${_n%.png}"
+        case "$_n" in ''|*[!0-9]*) continue ;; esac
+        [ "$_n" -ge 1 ] || continue
+        _d="${_dst}/screen_$((_n-1)).png"
+        [ -s "$_d" ] && continue
+        if cp "$_f" "${_d}.part" && chmod 644 "${_d}.part" && mv "${_d}.part" "$_d"; then
+            :
+        else
+            rm -f "${_d}.part"
+        fi
+    done
+    return 0
+}

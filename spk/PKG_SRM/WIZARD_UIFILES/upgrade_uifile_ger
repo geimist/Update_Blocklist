@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Speicherort der AutoBan-Daten",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan speichert seine Datenbank, die Datenbanksicherungen und die Protokolle entweder im internen Flash-Speicher des Routers (Standard) oder auf einem angeschlossenen USB-Laufwerk. Bei jedem Lauf werden mehrere MB neu geschrieben, was den Flash-Speicher abnutzt. <br>Wählen Sie, was mit den Daten geschehen soll:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Auf USB kopieren.</b> Datenbank, Sicherungen und Protokolle auf ein angeschlossenes USB-Laufwerk kopieren und von dort verwenden.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Zurück in den internen Speicher.</b> Datenbank, Sicherungen und Protokolle vom USB-Laufwerk zurück in den internen Speicher des Routers kopieren und von dort verwenden. Die Kopie auf dem USB-Laufwerk bleibt erhalten.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Nichts tun.</b> Die Daten bleiben dort, wo sie jetzt sind.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "Auf einem USB-Laufwerk werden die Daten im Ordner <b>@appdata/AutoBan</b> auf der Freigabe des Laufwerks gespeichert. Existiert dieser Ordner auf dem Laufwerk bereits, wird er unverändert verwendet und die aktuelle Datenbank nicht darüber kopiert. Ist das Laufwerk beim Start von AutoBan nicht angeschlossen, verwendet AutoBan den internen Speicher, bis das Laufwerk wieder verfügbar ist."
+            }
+        ]
+    }
+]

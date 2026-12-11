@@ -42,7 +42,7 @@ INSERT OR IGNORE INTO settings(key, value) VALUES
   ('max_attempts', '5'),
   ('fail_alert_after', '3'),
   ('recovery_alert_after', '6'),
-  ('notify_lang', 'ger'),
+  ('notify_lang', 'auto'),
   ('scheduler_enabled', '1'),
   ('debug_perf', '0'),
   ('deny', '1'),

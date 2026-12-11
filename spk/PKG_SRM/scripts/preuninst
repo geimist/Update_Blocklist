@@ -1,0 +1,12 @@
+#!/bin/sh
+# var is a link to etc (internal flash) or to a folder on a USB drive
+PKG_VAR="/var/packages/${SYNOPKG_PKGNAME}/var"
+PID="$PKG_VAR/scheduler.pid"
+if [ -f "$PID" ]; then
+    kill "$(cat "$PID")" 2>/dev/null || true
+    rm -f "$PID"
+fi
+for p in /proc/[0-9]*; do
+    grep -q 'autoban-scheduler\.sh' "$p/cmdline" 2>/dev/null && kill "${p#/proc/}" 2>/dev/null
+done
+exit 0

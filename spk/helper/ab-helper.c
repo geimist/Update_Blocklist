@@ -194,6 +194,21 @@ static const char *schema_sql =
     "Type INTEGER,"
     "Meta varchar(256))";
 
+/*
+ * SRM's own AutoBlockIP table has no Type and Meta columns (DSM 7's has them).
+ * CREATE TABLE IF NOT EXISTS never adds columns to an existing table, so write
+ * Type and Meta only where the table has them. Asked once, before sqlite3 is
+ * started for a batch.
+ */
+static int has_type_meta(void)
+{
+    static int known = -1;
+    if (known < 0)
+        known = sql_number("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='AutoBlockIP' "
+                           "AND sql LIKE '%Type%' AND sql LIKE '%Meta%'") > 0;
+    return known;
+}
+
 static void cmd_ensure(void)
 {
     sql_or_die(schema_sql);
@@ -301,6 +316,7 @@ static void cmd_insert(int argc, char **argv)
         die("insert file is not a regular file");
     if (st.st_size > MAX_INSERT)
         die("insert file is too large");
+    (void)has_type_meta();
     if (pipe(pipefd) != 0 || pipe(outfd) != 0)
         die_errno("pipe");
     pid = fork();
@@ -346,13 +362,20 @@ static void cmd_insert(int argc, char **argv)
             char ip[64], std[64];
             if (!addr_canonical(p, ip, sizeof ip, std, sizeof std))
                 continue;
-            fprintf(sql,
-                    "INSERT OR IGNORE INTO AutoBlockIP (IP, RecordTime, ExpireTime, Deny, IPStd, Type, Meta) VALUES ("
-                    "'%s',%lld,%lld,%lld,'%s',%lld,",
-                    ip, record, expire, deny, std, typ);
+            if (has_type_meta()) {
+                fprintf(sql,
+                        "INSERT OR IGNORE INTO AutoBlockIP (IP, RecordTime, ExpireTime, Deny, IPStd, Type, Meta) VALUES ("
+                        "'%s',%lld,%lld,%lld,'%s',%lld,",
+                        ip, record, expire, deny, std, typ);
+                sql_escape(sql, meta);
+                fputs(");\n", sql);
+            } else {
+                fprintf(sql,
+                        "INSERT OR IGNORE INTO AutoBlockIP (IP, RecordTime, ExpireTime, Deny, IPStd) VALUES ("
+                        "'%s',%lld,%lld,%lld,'%s');\n",
+                        ip, record, expire, deny, std);
+            }
         }
-        sql_escape(sql, meta);
-        fputs(");\n", sql);
     }
     fputs("SELECT total_changes();\nCOMMIT;\n", sql);
     fclose(in);
@@ -421,6 +444,13 @@ static int next_ip(FILE *in, char *ip, size_t ipn, char *std, size_t stdn)
 static void emit_insert(FILE *sql, const char *ip, const char *std, long long record, long long expire,
                         long long deny, long long typ, const char *meta)
 {
+    if (!has_type_meta()) {
+        fprintf(sql,
+                "INSERT OR IGNORE INTO AutoBlockIP (IP, RecordTime, ExpireTime, Deny, IPStd) VALUES ("
+                "'%s',%lld,%lld,%lld,'%s');\n",
+                ip, record, expire, deny, std);
+        return;
+    }
     fprintf(sql,
             "INSERT OR IGNORE INTO AutoBlockIP (IP, RecordTime, ExpireTime, Deny, IPStd, Type, Meta) VALUES ("
             "'%s',%lld,%lld,%lld,'%s',%lld,",
@@ -465,6 +495,7 @@ static void cmd_apply(int argc, char **argv)
     del = open_list(argv[0]);
     renew = open_list(argv[1]);
     ins = open_list(argv[2]);
+    (void)has_type_meta();
     if (pipe(pipefd) != 0 || pipe(outfd) != 0)
         die_errno("pipe");
     pid = fork();
@@ -511,10 +542,16 @@ static void cmd_apply(int argc, char **argv)
                 continue;
             }
             if (kind == 1) {
-                fprintf(sql,
-                        "UPDATE AutoBlockIP SET RecordTime=%lld, ExpireTime=%lld, Deny=%lld, Type=%lld, Meta=",
-                        record, expire, deny, typ);
-                sql_escape(sql, meta);
+                if (has_type_meta()) {
+                    fprintf(sql,
+                            "UPDATE AutoBlockIP SET RecordTime=%lld, ExpireTime=%lld, Deny=%lld, Type=%lld, Meta=",
+                            record, expire, deny, typ);
+                    sql_escape(sql, meta);
+                } else {
+                    fprintf(sql,
+                            "UPDATE AutoBlockIP SET RecordTime=%lld, ExpireTime=%lld, Deny=%lld",
+                            record, expire, deny);
+                }
                 fprintf(sql,
                         " WHERE IP='%s' AND Deny='1' AND ExpireTime != '0' AND ExpireTime <= %lld;\n",
                         ip, record);
@@ -602,6 +639,21 @@ static int copy_file(const char *src, const char *dst, time_t when, int use_src_
         return -1;
     }
     return 0;
+}
+
+/*
+ * Keep the current content of "slot" under the name "keep" without copying
+ * any data: a hard link adds a second name for the same file. The later
+ * rename() then replaces "slot" atomically, so a crash never leaves the slot
+ * missing. Falls back to a real copy where the filesystem has no hard links.
+ * A full copy of the system DB (about 5 MB) was one flash write per call.
+ */
+static int keep_old(const char *slot, const char *keep)
+{
+    unlink(keep);
+    if (link(slot, keep) == 0)
+        return 0;
+    return copy_file(slot, keep, 0, 1);
 }
 
 static int snapshot(const char *dst)
@@ -737,11 +789,14 @@ static void cmd_backup(void)
     snprintf(path_b, sizeof path_b, "%s/.cascade-b", backup_dir);
     snprintf(slot, sizeof slot, "%s/latest.db", backup_dir);
     if (stat(slot, &st) == 0) {
-        if (copy_file(slot, path_a, 0, 1) != 0)
+        if (keep_old(slot, path_a) != 0)
             die("backup rotation failed");
         disp = path_a;
     }
-    if (copy_file(incoming, slot, 0, 1) != 0)
+    /* incoming.db is a finished snapshot: move it into place instead of copying it */
+    /* best effort: FAT/exFAT/NTFS shares have fixed permissions and may refuse chmod */
+    (void)chmod(incoming, 0644);
+    if (rename(incoming, slot) != 0)
         die("latest backup failed");
     alt = path_b;
     for (i = 0; i < 4; i++) {
@@ -755,12 +810,11 @@ static void cmd_backup(void)
         if (missing && errno != ENOENT)
             die_errno("backup slot");
         if (!missing) {
-            if (copy_file(slot, alt, 0, 1) != 0)
+            if (keep_old(slot, alt) != 0)
                 die("backup rotation failed");
         }
-        if (copy_file(disp, slot, 0, 1) != 0)
+        if (rename(disp, slot) != 0)
             die("backup rotation failed");
-        unlink(disp);
         if (missing) {
             disp = NULL;
         } else {

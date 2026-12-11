@@ -1,0 +1,137 @@
+#!/bin/sh
+# Sourced by postinst and start-stop-status. SRM 1.x (DSM 5 based), runs as root.
+#
+# AutoBan keeps its data in /var/packages/<pkg>/var. By default that is a link to
+# "etc", which is on the router's internal flash (eMMC). If the user chose to keep
+# the data on a USB drive (marker file /var/packages/<pkg>/data_on_usb), var is
+# pointed at <USB share>/@appdata/<pkg> instead.
+#
+# The only thing the user (or a non-root process) can change is the yes/no marker.
+# The USB path is always built here from the mount table, never read from a
+# setting, because this code runs as root and chmods what it finds.
+#
+# Any mounted, writable share is used, whatever its filesystem. If a drive has several
+# shares, the first one that passes the write test is used.
+#
+# If the USB drive is missing at start, var falls back to "etc" and the reason is
+# left in SRM_DATADIR_NOTE for the caller to log. The USB copy is not touched and is
+# used again as soon as the drive is back.
+SRM_MOUNTS_FILE="${SRM_MOUNTS_FILE:-/proc/mounts}"
+SRM_DATADIR_NOTE=""
+
+# $1 = mount point. Mounted, and read-write?
+_srm_usb_ok() {
+    grep -F " $1 " "$SRM_MOUNTS_FILE" 2>/dev/null | grep -q " rw[, ]"
+}
+
+# $1 = package name, $2 = where var points now, $3 = internal data directory.
+# Prepares the data directory on the first usable USB share and prints its path.
+_srm_usb_pick() {
+    pkg=$1
+    cur=$2
+    src=$3
+    # Stay on the drive that already holds the data
+    case "$cur" in
+        /volumeUSB[0-9]*/usbshare*/@appdata/"$pkg")
+            mp=${cur%/@appdata/*}
+            if _srm_usb_ok "$mp" && _srm_usb_prepare "$cur" "$src"; then
+                echo "$cur"
+                return 0
+            fi
+            ;;
+    esac
+    for mp in /volumeUSB[0-9]*/usbshare*; do
+        [ -d "$mp" ] && _srm_usb_ok "$mp" || continue
+        d="$mp/@appdata/$pkg"
+        if _srm_usb_prepare "$d" "$src"; then
+            echo "$d"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# $1 = data directory on USB, $2 = internal data directory (copied the first time)
+_srm_usb_prepare() {
+    dest=$1
+    src=$2
+    parent=${dest%/*}
+    # The USB share is writable by everyone, so never follow a link someone put there
+    if [ -L "$parent" ] || [ -L "$dest" ] || [ -L "${dest}.new" ]; then
+        return 1
+    fi
+    if [ ! -e "$dest" ]; then
+        mkdir -p "${dest}.new" || return 1
+        if [ -f "$src/app.db" ]; then
+            cp -a "$src/." "${dest}.new/" || { rm -rf "${dest}.new"; return 1; }
+        fi
+        mv "${dest}.new" "$dest" || { rm -rf "${dest}.new"; return 1; }
+    fi
+    [ -d "$dest" ] || return 1
+    # ab-api (web UI) does not run as root and SQLite must create its journal here
+    # (FAT, exFAT and NTFS shares have fixed permissions and may refuse chmod; the
+    # write test below is what counts)
+    chmod 777 "$dest" 2>/dev/null || true
+    chgrp system "$dest" 2>/dev/null || true
+    touch "$dest/.write-test" 2>/dev/null || return 1
+    rm -f "$dest/.write-test"
+    return 0
+}
+
+# $1 = /var/packages/<pkg>
+srm_datadir_apply() {
+    pkgdir=$1
+    pkg=${pkgdir##*/}
+    var="$pkgdir/var"
+    marker="$pkgdir/data_on_usb"
+    SRM_DATADIR_NOTE=""
+    # A real directory: somebody set it up by hand, leave it alone
+    if [ -d "$var" ] && [ ! -L "$var" ]; then
+        return 0
+    fi
+    cur=$(readlink "$var" 2>/dev/null)
+    # var already points at the USB: treat that as the user's choice
+    if [ ! -f "$marker" ]; then
+        case "$cur" in
+            /volumeUSB[0-9]*/usbshare*/@appdata/"$pkg") : > "$marker" ;;
+        esac
+    fi
+    if [ -f "$marker" ]; then
+        dest=$(_srm_usb_pick "$pkg" "$cur" "$pkgdir/etc")
+        if [ -n "$dest" ]; then
+            if [ "$cur" != "$dest" ]; then
+                rm -f "$var"
+                ln -s "$dest" "$var"
+                SRM_DATADIR_NOTE="data directory is now $dest"
+            fi
+            return 0
+        fi
+        SRM_DATADIR_NOTE="USB data directory not available, using internal storage"
+    fi
+    if [ "$cur" != "etc" ]; then
+        rm -f "$var"
+        ln -s etc "$var"
+    fi
+    return 0
+}
+
+# The user chose internal storage: bring the data back from the USB drive and stop
+# using it. The copy on the USB drive is left where it is.
+srm_datadir_use_internal() {
+    pkgdir=$1
+    pkg=${pkgdir##*/}
+    var="$pkgdir/var"
+    rm -f "$pkgdir/data_on_usb"
+    [ -L "$var" ] || return 0
+    cur=$(readlink "$var" 2>/dev/null)
+    case "$cur" in
+        /volumeUSB[0-9]*/usbshare*/@appdata/"$pkg")
+            if [ -f "$cur/app.db" ]; then
+                cp -a "$cur/." "$pkgdir/etc/" || return 1
+            fi
+            rm -f "$var"
+            ln -s etc "$var"
+            ;;
+    esac
+    return 0
+}

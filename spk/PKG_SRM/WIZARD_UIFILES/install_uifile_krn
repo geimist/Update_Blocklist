@@ -1,0 +1,24 @@
+[
+    {
+        "step_title": "AutoBan 데이터 위치",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "기본적으로 AutoBan은 데이터베이스, 데이터베이스 백업 및 로그를 라우터의 내부 플래시 저장소에 보관합니다. 실행할 때마다 그곳에 수 MB가 다시 쓰이므로 플래시 메모리가 마모됩니다.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_data_on_usb",
+                        "desc": "AutoBan 데이터베이스, 백업 및 로그를 대신 연결된 USB 드라이브에 보관 - 기본적으로 꺼짐",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "데이터는 USB 드라이브 공유의 <b>@appdata/AutoBan</b> 폴더에 저장됩니다. AutoBan이 시작될 때 드라이브가 연결되어 있지 않으면 드라이브가 다시 연결될 때까지 AutoBan은 내부 저장소를 사용합니다."
+            },
+            {
+                "desc": "확인란을 선택했는데 아직 USB 드라이브가 연결되어 있지 않으면 AutoBan은 내부 저장소로 시작하고, 드라이브가 연결된 상태로 다음에 시작할 때 USB 드라이브로 전환합니다."
+            }
+        ]
+    }
+]

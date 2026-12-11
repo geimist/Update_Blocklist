@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Localização dos dados do AutoBan",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "O AutoBan guarda a sua base de dados, as cópias de segurança da base de dados e os registos no armazenamento flash interno do router (predefinição) ou numa unidade USB ligada. Cada execução reescreve vários MB, o que desgasta a memória flash. <br>Escolha o que fazer com eles:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Copiar para USB.</b> Copia a base de dados, as cópias de segurança e os registos para uma unidade USB ligada e utiliza-os a partir daí.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Voltar ao armazenamento interno.</b> Copia a base de dados, as cópias de segurança e os registos da unidade USB para o armazenamento interno do router e utiliza-os a partir daí. A cópia na unidade USB fica onde está.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Não fazer nada.</b> Mantém os dados onde estão agora.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "Numa unidade USB, os dados são guardados numa pasta <b>@appdata/AutoBan</b> na partilha da unidade. Se essa pasta já existir na unidade, é utilizada tal como está e a base de dados atual não é copiada para cima dela. Se a unidade não estiver ligada quando o AutoBan arranca, o AutoBan utiliza o armazenamento interno até a unidade voltar a estar disponível."
+            }
+        ]
+    }
+]

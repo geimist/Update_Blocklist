@@ -1,0 +1,24 @@
+[
+    {
+        "step_title": "Lokalizacja danych AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Domyślnie AutoBan przechowuje bazę danych, kopie zapasowe bazy i dzienniki w wewnętrznej pamięci flash routera. Każde uruchomienie przepisuje tam kilka MB, co zużywa pamięć flash.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_data_on_usb",
+                        "desc": "Zamiast tego przechowuj bazę danych, kopie zapasowe i dzienniki AutoBan na podłączonym dysku USB - domyślnie wyłączone",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Dane są zapisywane w folderze <b>@appdata/AutoBan</b> w udziale dysku USB. Jeśli dysk nie jest podłączony podczas uruchamiania AutoBan, AutoBan korzysta z pamięci wewnętrznej do czasu ponownego podłączenia dysku."
+            },
+            {
+                "desc": "Jeśli zaznaczysz tę opcję, a żaden dysk USB nie jest jeszcze podłączony, AutoBan uruchomi się z pamięcią wewnętrzną i przejdzie na dysk USB przy następnym uruchomieniu z podłączonym dyskiem."
+            }
+        ]
+    }
+]

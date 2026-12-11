@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "AutoBan のデータの保存場所",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan は、データベース、データベースのバックアップ、ログを、ルーターの内蔵フラッシュストレージ (既定) または接続された USB ドライブに保存します。実行のたびに数 MB が書き換えられるため、フラッシュメモリが消耗します。<br>これらをどうするかを選択してください:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>USB にコピー。</b>データベース、バックアップ、ログを接続された USB ドライブにコピーし、そこから使用します。",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>内蔵ストレージに戻す。</b>データベース、バックアップ、ログを USB ドライブからルーターの内蔵ストレージにコピーし直し、そこから使用します。USB ドライブ上のコピーはそのまま残ります。",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>何もしない。</b>データを現在の場所に保持します。",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "USB ドライブでは、データはドライブの共有内の <b>@appdata/AutoBan</b> フォルダーに保存されます。このフォルダーがドライブにすでにある場合は、そのまま使用され、現在のデータベースは上書きコピーされません。AutoBan の起動時にドライブが接続されていない場合、ドライブが戻るまで AutoBan は内蔵ストレージを使用します。"
+            }
+        ]
+    }
+]

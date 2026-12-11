@@ -15,6 +15,15 @@
 # version 0.17 by geimist       03.12.2026 / DSM 7  ➜ GeoIP über die DSM-Bereichsdateien xt_geoip, ohne MaxMind-Python                          #
 # version 0.18 by geimist       03.12.2026 / DSM 7  ➜ GeoIP-Filter bleibt in einem Python-Lauf, ohne Shell-Schleife pro Adresse                 #
 #################################################################################################################################################
+# One script for DSM 7, DSM 6 and SRM 1.x (DSM 5.2). The lines marked "SRM 1.x" are capability checks for the
+# older BusyBox (no comm, mktemp, readlink -f, "date -d +N days", new-style timeout). They only act when the
+# tool is missing or fails, so they change nothing on DSM 6 and 7. The one real switch is $dsm: below 6 (SRM)
+# app.db is not tightened to 0600 because ab-api does not run as root there.
+
+# DSM major version: 7 or 6 on DSM, 5 on SRM 1.x. Used for the app.db permissions and the notification command.
+# Defaults to 7 if it cannot be read.
+dsm=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION majorversion 2>/dev/null)
+case "$dsm" in ''|*[!0-9]*) dsm=7 ;; esac
 
 # --- Standalone-Voreinstellungen (im Paket kommen die Werte aus app.db) ---
 # Deny=1 Blacklist / Deny=0 Whitelist
@@ -80,9 +89,26 @@ countafter=0
 CountExpiredIP=0
 online_count=0
 
+# SRM 1.x: BusyBox has no comm. Same results for sorted, unique input files (the -12 and -23 forms used here).
+if ! command -v comm >/dev/null 2>&1; then
+    comm() {
+        case "$1" in
+            -12) awk -v f="$3" 'BEGIN{while((getline l < f)>0) b[l]=1} ($0 in b)' "$2" ;;
+            -23) awk -v f="$3" 'BEGIN{while((getline l < f)>0) b[l]=1} !($0 in b)' "$2" ;;
+            *) return 1 ;;
+        esac
+    }
+fi
+
 resolve_self() {
     if command -v readlink >/dev/null 2>&1 && readlink -f "$1" >/dev/null 2>&1; then
         readlink -f "$1"
+        return
+    fi
+    # SRM 1.x: BusyBox readlink has no -f. Resolve the directory part with pwd -P.
+    local d
+    if d=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) && [ -n "$d" ]; then
+        printf '%s/%s\n' "$d" "$(basename "$1")"
         return
     fi
     python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"
@@ -183,7 +209,7 @@ INSERT OR IGNORE INTO settings(key, value) VALUES
   ('source_url','https://lists.blocklist.de/lists/all.txt'),('extra_sources','[]'),
   ('delete_ip_after','7'),('loglevel','1'),('geoip_mode','off'),
   ('geoip_countries','["DE","CN"]'),('max_attempts','5'),
-  ('fail_alert_after','3'),('recovery_alert_after','6'),('notify_lang','ger'),
+  ('fail_alert_after','3'),('recovery_alert_after','6'),('notify_lang','auto'),
   ('scheduler_enabled','1'),('debug_perf','0'),('deny','1'),
   ('progressbar','0'),('type','0'),('meta',''),
   ('import_ipv6','0');
@@ -195,7 +221,9 @@ SQL
     else
         sqlite3 "$APP_DB" "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','1');"
     fi
-    chmod 600 "$APP_DB" 2>/dev/null || true
+    # SRM 1.x runs this as root but ab-api (web UI) is not root and must still open app.db.
+    # postinst sets the access there, so do not tighten it on every run.
+    [ "$dsm" -lt 6 ] || chmod 600 "$APP_DB" 2>/dev/null || true
 }
 
 setting_get() {
@@ -259,7 +287,9 @@ except Exception:
 
 telemetry_kv() {
     local file="$1" key="$2"
-    sed -n "s/^${key}=\"\\(.*\\)\"/\\1/p" "$file" | head -n1
+    # SRM 1.x VERSION file contains productversion and buildnumber without " ".
+    # The following is compatible for DSM and SRM
+    /usr/syno/bin/synogetkeyvalue "$file" "$key" 2>/dev/null
 }
 
 # syno_hw_version hängt bei manchen Plus-Modellen ein -j an (DS916+-j).
@@ -465,7 +495,11 @@ build_workset() {
     local raw_expired="${work_tmp}/expired.unsorted"
     : > "$raw_all"
     : > "$raw_expired"
-    awk -F '\t' -v now="$now" -v all="$raw_all" -v expired="$raw_expired" '
+    # SRM 1.x: BusyBox awk does not understand -F '\t' and would leave the whole line in $1,
+    # so no address would ever match the online list. A real tab character works everywhere.
+    local tab
+    tab=$(printf '\t')
+    awk -F "$tab" -v now="$now" -v all="$raw_all" -v expired="$raw_expired" '
         {
             ip = $1
             expiry = $2
@@ -784,10 +818,14 @@ future_unix() {
         printf '0\n'
         return
     fi
-    if date -d "+${days} days" +%s >/dev/null 2>&1; then
-        date -d "+${days} days" +%s
+    local out now
+    now=$(date +%s)
+    # SRM 1.x: BusyBox date cannot parse "+N days". Accept the result only if it is a later timestamp.
+    out=$(date -d "+${days} days" +%s 2>/dev/null) || out=""
+    if [[ "$out" =~ ^[0-9]+$ ]] && [ "$out" -gt "$now" ]; then
+        printf '%s\n' "$out"
     else
-        python3 -c 'import time,sys; print(int(time.time())+int(sys.argv[1])*86400)' "$days"
+        printf '%s\n' "$(( now + days * 86400 ))"
     fi
 }
 
@@ -798,7 +836,8 @@ fetch_to() {
         return $?
     fi
     if command -v wget >/dev/null 2>&1; then
-        if command -v timeout >/dev/null 2>&1; then
+        # SRM 1.x has a BusyBox timeout with a different syntax, so check that "timeout 1 true" works.
+        if command -v timeout >/dev/null 2>&1 && timeout 1 true 2>/dev/null; then
             timeout 60 wget -q --timeout=10 --tries=5 -O "$dest" "$url"
         else
             wget -q --timeout=10 --tries=5 -O "$dest" "$url"
@@ -1094,7 +1133,11 @@ SQL
 # liest das Skript aus msg_* in der gewählten Sprache und übergibt ihn als Argument.
 notify_phrase() {
     local key="$1" arg="$2" lang file line val
-    lang="${NOTIFY_LANG:-ger}"
+    lang="${NOTIFY_LANG:-auto}"
+    # auto: the "maillang" value in /etc/synoinfo.conf (the system notification language)
+    if [ "$lang" = auto ]; then
+        lang=$(sed -n 's/^maillang="\{0,1\}\([a-z]*\)"\{0,1\}$/\1/p' /etc/synoinfo.conf 2>/dev/null | head -n 1)
+    fi
     file="${PKG_TARGET}/ui/texts/${lang}/strings"
     [ -f "$file" ] || file="${PKG_TARGET}/ui/texts/enu/strings"
     [ -f "$file" ] || file="${PKG_TARGET}/ui/texts/ger/strings"
@@ -1107,14 +1150,9 @@ notify_phrase() {
 }
 
 notify_dsm() {
-    local kind="$1" phrase key dsm
+    local kind="$1" phrase key
     [ "$PACKAGE_MODE" = 1 ] || return 0
     [ -x /usr/syno/bin/synodsmnotify ] || return 0
-    # Major-Version neu lesen. Die aus dem Skriptkopf ist hier nicht mehr gesetzt.
-    dsm=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION major 2>/dev/null || echo 7)
-    case "$dsm" in
-        ''|*[!0-9]*) dsm=7 ;;
-    esac
     case "$kind" in
         fail)
             key="import_failed"
@@ -1258,9 +1296,18 @@ telemetry_maybe_send
 
 if [ "$PACKAGE_MODE" = 1 ]; then
     mkdir -p "${PKG_VAR}/tmp"
-    work_tmp=$(mktemp -d "${PKG_VAR}/tmp/run.XXXXXXXX")
+    work_tmp=$(mktemp -d "${PKG_VAR}/tmp/run.XXXXXXXX" 2>/dev/null) || work_tmp=""
+    # SRM 1.x has no mktemp
+    if [ -z "$work_tmp" ]; then
+        work_tmp="${PKG_VAR}/tmp/run.$$.$(date +%s)"
+        mkdir -p "$work_tmp" || { log ERROR "cannot create temp directory"; exit 1; }
+    fi
 else
-    work_tmp=$(mktemp -d -t autoban.XXXXXXXX)
+    work_tmp=$(mktemp -d -t autoban.XXXXXXXX 2>/dev/null) || work_tmp=""
+    if [ -z "$work_tmp" ]; then
+        work_tmp="/tmp/autoban.$$.$(date +%s)"
+        mkdir -p "$work_tmp" || { echo "cannot create temp directory" >&2; exit 1; }
+    fi
 fi
 
 rows_list="${work_tmp}/rows.txt"

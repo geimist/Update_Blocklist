@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "AutoBan-Daten",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Legen Sie fest, was beim Deinstallieren mit der Datenbank, den Datenbanksicherungen und den Protokollen von AutoBan geschieht.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "AutoBan-Datenbank, Datenbanksicherungen und Protokolle löschen - standardmäßig aus, damit eine spätere Installation dort weitermacht, wo diese aufgehört hat",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Liegen die Daten auf einem USB-Laufwerk, befinden sie sich im Ordner <b>@appdata/AutoBan</b> im freigegebenen Ordner dieses Laufwerks."
+            }
+        ]
+    }
+]

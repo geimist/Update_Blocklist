@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "Dati di AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Scegli cosa accade al database, ai backup del database e ai log di AutoBan quando viene disinstallato.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Elimina il database, i backup e i log di AutoBan - disattivato per impostazione predefinita, così una successiva installazione riprende da dove si è fermata questa",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Se i dati si trovano su un'unità USB, sono nella cartella <b>@appdata/AutoBan</b> della cartella condivisa di quell'unità."
+            }
+        ]
+    }
+]

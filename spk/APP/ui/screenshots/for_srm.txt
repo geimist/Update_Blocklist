@@ -1,0 +1,5 @@
+SRM needs bundled screenshots because SRM package center does not download screenshots.
+
+screenshots need to named screenshot_1.png, screenshot_2.png, screenshot_4.png, screenshot_4.png
+
+SRM's package center only shows the first 4 screenshots.

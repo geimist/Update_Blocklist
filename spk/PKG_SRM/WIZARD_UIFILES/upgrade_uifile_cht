@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "AutoBan 資料位置",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan 將其資料庫、資料庫備份和記錄檔儲存在路由器的內部快閃記憶體中（預設），或儲存在已連接的 USB 磁碟機上。每次執行都會重寫數 MB 資料，增加快閃記憶體的損耗。<br>請選擇如何處理這些資料：",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>複製到 USB。</b>將資料庫、備份和記錄檔複製到已連接的 USB 磁碟機，並從該磁碟機使用。",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>返回內部儲存空間。</b>將資料庫、備份和記錄檔從 USB 磁碟機複製回路由器的內部儲存空間，並從內部儲存空間使用。USB 磁碟機上的副本會保留在原處。",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>不執行任何動作。</b>將資料保留在目前位置。",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "在 USB 磁碟機上，資料會儲存在磁碟機共用資料夾中的 <b>@appdata/AutoBan</b> 資料夾內。如果該資料夾已存在於磁碟機上，將依原樣使用，目前的資料庫不會複製到其中。如果 AutoBan 啟動時磁碟機未連接，AutoBan 會使用內部儲存空間，直到磁碟機重新連接。"
+            }
+        ]
+    }
+]

@@ -307,15 +307,33 @@ func (s *server) packageVersion() string {
 	return ""
 }
 
+
+// SRM 1.x VERSION file contains productversion and buildnumber without " ".
+// The following is compatible for DSM and SRM
 func fileKV(path, key string) string {
+	// synogetkeyvalue ignores quotes and whitespace around "=". SRM's
+	// /etc.defaults/VERSION has unquoted values (productversion=1.3.2).
+	if p, err := exec.LookPath("synogetkeyvalue"); err == nil {
+		if out, err := exec.Command(p, path, key).Output(); err == nil {
+			if v := strings.TrimSpace(string(out)); v != "" {
+				return v
+			}
+		}
+	}
+	return fileKVParse(path, key)
+}
+
+// fileKVParse reads key=value or key="value" lines, tolerating whitespace
+// around the "=" and CRLF line endings.
+func fileKVParse(path, key string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}
-	prefix := key + `="`
 	for _, line := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(line, prefix) && strings.HasSuffix(line, `"`) && len(line) > len(prefix) {
-			return line[len(prefix) : len(line)-1]
+		k, v, ok := strings.Cut(strings.TrimRight(line, "\r"), "=")
+		if ok && strings.TrimSpace(k) == key {
+			return strings.Trim(strings.TrimSpace(v), `"`)
 		}
 	}
 	return ""

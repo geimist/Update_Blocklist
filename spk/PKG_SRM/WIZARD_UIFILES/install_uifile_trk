@@ -1,0 +1,24 @@
+[
+    {
+        "step_title": "AutoBan veri konumu",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "AutoBan varsayılan olarak veritabanını, veritabanı yedeklerini ve günlükleri yönlendiricinin dahili flash depolamasında tutar. Her çalıştırma orada birkaç MB'ı yeniden yazar ve bu flash belleği yıpratır.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_data_on_usb",
+                        "desc": "AutoBan veritabanını, yedeklerini ve günlüklerini bunun yerine bağlı bir USB sürücüsünde tut - varsayılan olarak kapalı",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Veriler, USB sürücüsünün paylaşımındaki <b>@appdata/AutoBan</b> klasöründe saklanır. AutoBan başlarken sürücü bağlı değilse, AutoBan sürücü geri gelene kadar dahili depolamayı kullanır."
+            },
+            {
+                "desc": "Kutuyu işaretlerseniz ve henüz bir USB sürücüsü bağlı değilse, AutoBan dahili depolamayla başlar ve sürücü bağlıyken bir sonraki başlatmada USB sürücüsüne geçer."
+            }
+        ]
+    }
+]

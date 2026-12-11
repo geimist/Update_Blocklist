@@ -1,0 +1,83 @@
+#!/bin/sh
+# SRM 1.x (DSM 5 based). Scripts run as root here.
+PKGDIR="/var/packages/${SYNOPKG_PKGNAME}"
+# var is a link to etc (internal flash) or, if the user chose it, to a folder on a USB
+# drive. ab-api, ab-helper and the scheduler all use var, so this script must too.
+PKG_VAR="${PKGDIR}/var"
+TARGET="${PKGDIR}/target"
+PID="$PKG_VAR/scheduler.pid"
+
+running() {
+    [ -f "$PID" ] || return 1
+    kill -0 "$(cat "$PID")" 2>/dev/null
+}
+
+# Kill every autoban-scheduler.sh process except the one whose PID is in $1.
+# Catches orphans that are no longer in scheduler.pid.
+kill_strays() {
+    for p in /proc/[0-9]*; do
+        pid=${p#/proc/}
+        [ "$pid" = "$1" ] && continue
+        grep -q 'autoban-scheduler\.sh' "$p/cmdline" 2>/dev/null && kill "$pid" 2>/dev/null
+    done
+    return 0
+}
+
+case "$1" in
+    start)
+        # Point var at internal flash or the USB drive, depending on the user's choice
+        if [ -r "$(dirname "$0")/srm-datadir" ]; then
+            . "$(dirname "$0")/srm-datadir"
+            srm_datadir_apply "$PKGDIR"
+        fi
+        mkdir -p "$PKG_VAR/log" "$PKG_VAR/tmp" "$PKG_VAR/db_backups"
+        if [ -n "${SRM_DATADIR_NOTE:-}" ]; then
+            echo "$(date '+%Y-%m-%d %H:%M:%S') ${SRM_DATADIR_NOTE}" >> "$PKG_VAR/log/scheduler.log"
+        fi
+        # The Package Center screenshot cache is in /tmp, so it is empty again after a reboot
+        if [ -r "$(dirname "$0")/srm-screenshots" ]; then
+            . "$(dirname "$0")/srm-screenshots"
+            srm_screenshots
+        fi
+        if running; then
+            kill_strays "$(cat "$PID")"
+            exit 0
+        fi
+        kill_strays ""
+        log="$PKG_VAR/log/scheduler.log"
+        # SRM has no /bin/bash. The scripts start with #!/var/packages/AutoBan/target/bin/bash,
+        # a link to the static bash that ships in the package.
+        if [ -r "$(dirname "$0")/srm-bash" ]; then
+            . "$(dirname "$0")/srm-bash"
+        fi
+        if ! srm_bash_link "$TARGET" >> "$log" 2>&1; then
+            echo "$(date '+%Y-%m-%d %H:%M:%S') no bash binary for this CPU ($(uname -m)) in ${TARGET}/bin" >> "$log"
+            exit 1
+        fi
+        if [ -f "$log" ]; then
+            lines=$(wc -l < "$log" | tr -d ' ')
+            if [ "${lines:-0}" -gt 5000 ]; then
+                tail -n 5000 "$log" > "${log}.tmp" && mv "${log}.tmp" "$log"
+            fi
+        fi
+        nohup "$TARGET/bin/autoban-scheduler.sh" >> "$log" 2>&1 &
+        exit 0
+        ;;
+    stop)
+        if running; then
+            kill "$(cat "$PID")" 2>/dev/null || true
+        fi
+        kill_strays ""
+        rm -f "$PID"
+        exit 0
+        ;;
+    status)
+        if running; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        exit 1
+        ;;
+esac

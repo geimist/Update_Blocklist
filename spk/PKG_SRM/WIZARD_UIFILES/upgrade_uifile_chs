@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "AutoBan 数据位置",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan 将其数据库、数据库备份和日志保存在路由器的内部闪存中（默认），或保存在已连接的 USB 驱动器上。每次运行都会重写数 MB 数据，从而增加闪存损耗。<br>请选择如何处理这些数据：",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>复制到 USB。</b>将数据库、备份和日志复制到已连接的 USB 驱动器，并从该驱动器使用。",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>返回内部存储。</b>将数据库、备份和日志从 USB 驱动器复制回路由器的内部存储，并从内部存储使用。USB 驱动器上的副本将保留在原处。",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>不执行任何操作。</b>将数据保留在当前位置。",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "在 USB 驱动器上，数据保存在驱动器共享中的 <b>@appdata/AutoBan</b> 文件夹内。如果该文件夹已存在于驱动器上，将按原样使用，当前数据库不会复制到其中。如果 AutoBan 启动时驱动器未连接，AutoBan 会使用内部存储，直到驱动器重新连接。"
+            }
+        ]
+    }
+]

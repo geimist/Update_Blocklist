@@ -1,0 +1,31 @@
+[
+    {
+        "step_title": "Locatie van AutoBan-gegevens",
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "AutoBan bewaart zijn database, databaseback-ups en logboeken ofwel in het interne flashgeheugen van de router (standaard) ofwel op een aangesloten USB-schijf. Bij elke uitvoering worden enkele MB herschreven, wat de flash slijt. <br>Kies wat u ermee wilt doen:",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_copy_to_usb",
+                        "desc": "<b>Kopiëren naar USB.</b> Kopieer de database, back-ups en logboeken naar een aangesloten USB-schijf en gebruik ze vanaf daar.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_move_to_internal",
+                        "desc": "<b>Terug naar intern geheugen.</b> Kopieer de database, back-ups en logboeken van de USB-schijf terug naar het interne geheugen van de router en gebruik ze vanaf daar. De kopie op de USB-schijf blijft staan.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "pkgwizard_keep_location",
+                        "desc": "<b>Niets doen.</b> De gegevens blijven waar ze nu staan.",
+                        "defaultValue": true
+                    }
+                ]
+            },
+            {
+                "desc": "Op een USB-schijf worden de gegevens opgeslagen in een map <b>@appdata/AutoBan</b> op de share van de schijf. Als die map al op de schijf bestaat, wordt ze ongewijzigd gebruikt en wordt de huidige database er niet overheen gekopieerd. Als de schijf niet is aangesloten wanneer AutoBan start, gebruikt AutoBan het interne geheugen totdat de schijf weer beschikbaar is."
+            }
+        ]
+    }
+]

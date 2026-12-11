@@ -1,0 +1,21 @@
+[
+    {
+        "step_title": "Dados do AutoBan",
+        "items": [
+            {
+                "type": "multiselect",
+                "desc": "Escolha o que acontece à base de dados, às cópias de segurança da base de dados e aos registos do AutoBan quando for desinstalado.",
+                "subitems": [
+                    {
+                        "key": "pkgwizard_delete_data",
+                        "desc": "Eliminar a base de dados, as cópias de segurança e os registos do AutoBan - desativado por predefinição, para que uma instalação posterior continue onde esta ficou",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "desc": "Se os dados estiverem numa unidade USB, encontram-se na pasta <b>@appdata/AutoBan</b> da pasta partilhada dessa unidade."
+            }
+        ]
+    }
+]

@@ -686,10 +686,12 @@ async function watchRun() {
     const running = await refreshStatus();
     if (running) saw = true;
     if (saw && !running) {
+      notice("");
       await refresh();
       return;
     }
     if (!saw && i >= 4) {
+      notice("");
       await refresh();
       return;
     }
@@ -703,7 +705,12 @@ document.getElementById("run").addEventListener("click", async () => {
     notice(t("lang_run_started"));
     await watchRun();
   } catch (err) {
-    notice(err.status === 409 ? t("lang_run_busy") : t("lang_error") + ": " + err.message);
+    if (err.status === 409) {
+      notice(t("lang_run_busy"));
+      await watchRun();
+    } else {
+      notice(t("lang_error") + ": " + err.message);
+    }
   }
 });
 
@@ -755,7 +762,12 @@ document.getElementById("clearblock").addEventListener("click", async () => {
     notice(text);
     await refresh();
   } catch (err) {
-    notice(err.status === 409 ? t("lang_run_busy") : t("lang_error") + ": " + err.message);
+    if (err.status === 409) {
+      notice(t("lang_run_busy"));
+      await watchRun();
+    } else {
+      notice(t("lang_error") + ": " + err.message);
+    }
   }
 });
 
