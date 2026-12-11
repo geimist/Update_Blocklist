@@ -15,6 +15,11 @@ srm_screenshots() {
     # These become path components, so keep them boring
     case "$_ver" in ""|.*|*[!A-Za-z0-9._+-]*) return 0 ;; esac
 
+    # Never create /tmp/pkglist.tmp itself: Package Center makes it (a symlink to a
+    # USB drive on some routers) and a real folder there breaks its cache.
+    # start-stop-status uses srm_screenshots_when_ready, which waits for it.
+    [ -d /tmp/pkglist.tmp ] || return 0
+
     _dst="/tmp/pkglist.tmp/icon/INST/${_pkg}/${_ver}"
     mkdir -p "$_dst" && chmod 777 "$_dst" || return 0
 
@@ -31,5 +36,45 @@ srm_screenshots() {
             rm -f "${_d}.part"
         fi
     done
+    return 0
+}
+
+# For start-stop-status. Right after a boot Package Center may not have made
+# /tmp/pkglist.tmp yet, and we must not make it ourselves, so wait for it in the
+# background (up to an hour, checking every 5 seconds), then copy. Copies straight
+# away if it already exists.
+srm_screenshots_when_ready() {
+    _pkg="${SYNOPKG_PKGNAME}"
+    [ -n "$_pkg" ] || return 0
+    if [ -d /tmp/pkglist.tmp ]; then
+        srm_screenshots
+        return 0
+    fi
+    _pidf="/tmp/${_pkg}_srm_screenshots.pid"
+    # a waiter from an earlier start is still running
+    if [ -f "$_pidf" ] && kill -0 "$(cat "$_pidf")" 2>/dev/null; then
+        return 0
+    fi
+    (
+        _i=0
+        while [ ! -d /tmp/pkglist.tmp ] && [ "$_i" -lt 720 ]; do
+            sleep 5
+            _i=$((_i+1))
+        done
+        [ -d /tmp/pkglist.tmp ] && srm_screenshots
+        rm -f "$_pidf"
+    ) </dev/null >/dev/null 2>&1 &
+    echo $! > "$_pidf"
+    return 0
+}
+
+# Call from the stop action so the waiter does not outlive the package
+srm_screenshots_stop() {
+    _pkg="${SYNOPKG_PKGNAME}"
+    _pidf="/tmp/${_pkg}_srm_screenshots.pid"
+    if [ -f "$_pidf" ]; then
+        kill "$(cat "$_pidf")" 2>/dev/null
+        rm -f "$_pidf"
+    fi
     return 0
 }

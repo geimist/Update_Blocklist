@@ -1,6 +1,8 @@
 .tools/
 .cursor/
 .DS_Store
+* - Copy*
+* (*)*
 *.spk
 spk/APP/bin/helper/ab-helper-*
 spk/APP/bin/ui-bin/ab-api-*
