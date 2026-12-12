@@ -37,7 +37,7 @@ go_version_ok() {
 go_version_of() {
     raw=$1
     raw=${raw#go}
-    printf '%s\n' "${raw%%[^0-9.]*}"
+    printf '%s\n' "${raw%%[!0-9.]*}"  # changed from [^0-9.] to be dash compatible (007revad)
 }
 got_raw=$(cd "$root" && "$GO" env GOVERSION)
 got=$(go_version_of "$got_raw")

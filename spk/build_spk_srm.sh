@@ -26,7 +26,7 @@ done
 
 "$root/generate_icons.sh"
 if [ "${SKIP_BINARIES:-}" != 1 ]; then
-    "$root/build_binaries.sh"
+    "$root/build_binaries_srm.sh"
 fi
 
 mkdir -p "$root/APP/bin" "$root/APP/share"

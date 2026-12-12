@@ -34,10 +34,12 @@ case "$1" in
         if [ -n "${SRM_DATADIR_NOTE:-}" ]; then
             echo "$(date '+%Y-%m-%d %H:%M:%S') ${SRM_DATADIR_NOTE}" >> "$PKG_VAR/log/scheduler.log"
         fi
-        # The Package Center screenshot cache is in /tmp, so it is empty again after a reboot
+        # The Package Center screenshot cache can be empty again after a reboot. Package Center
+        # makes /tmp/pkglist.tmp (a link to a USB drive on some routers), so wait for it
+        # rather than ever making it ourselves.
         if [ -r "$(dirname "$0")/srm-screenshots" ]; then
             . "$(dirname "$0")/srm-screenshots"
-            srm_screenshots
+            srm_screenshots_when_ready
         fi
         if running; then
             kill_strays "$(cat "$PID")"
@@ -64,6 +66,10 @@ case "$1" in
         exit 0
         ;;
     stop)
+        if [ -r "$(dirname "$0")/srm-screenshots" ]; then
+            . "$(dirname "$0")/srm-screenshots"
+            srm_screenshots_stop
+        fi
         if running; then
             kill "$(cat "$PID")" 2>/dev/null || true
         fi
