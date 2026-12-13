@@ -1,5 +1,5 @@
 1.2.4 [2026-12-13]
-    ● Changed to show DSM, DSM Enterprise or SRM in the ui depending on the os name (@007revad)
+    ● Changed to show SRM instead of DSM in the ui when running on SRM (@007revad)
     ● Bug fix for "Download support data" in SRM failing to download synoautoblock.db (@007revad)
 
 1.2.3 [2026-12-12]
