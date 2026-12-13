@@ -1,4 +1,3 @@
-1.2.3 [2026-12-12]
-    ● Reduced size of SRM spk file by 50% (@007revad)
-    ● Bug fix for SRM's Package Center not showing the package's icons and screenshots after a reboot (@007revad)
-
+1.2.4 [2026-12-13]
+    ● Changed to show DSM, DSM Enterprise or SRM in the ui depending on the os name (@007revad)
+    ● Bug fix for "Download support data" in SRM failing to download synoautoblock.db (@007revad)

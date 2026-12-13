@@ -37,7 +37,21 @@ type server struct {
 	backup string
 }
 
+// matchRealToEffectiveIDs makes the real uid and gid equal to the effective ones.
+// On SRM the UI process has real uid 0 but effective uid 1. The setuid helper
+// gives files to the caller's real uid, so the exported database ended up owned
+// by root and unreadable here. Where the ids already match (DSM) nothing changes.
+func matchRealToEffectiveIDs() {
+	if r, e := os.Getgid(), os.Getegid(); r != e {
+		_ = syscall.Setregid(e, -1)
+	}
+	if r, e := os.Getuid(), os.Geteuid(); r != e {
+		_ = syscall.Setreuid(e, -1)
+	}
+}
+
 func main() {
+	matchRealToEffectiveIDs()
 	s := newServer()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.route)
@@ -280,7 +294,19 @@ func (s *server) handleI18n(w http.ResponseWriter, r *http.Request) {
 	}
 	code := i18n.Resolve(personal, i18n.DSMLanguage("/etc/synoinfo.conf"), r.Header.Get("Accept-Language"))
 	used, stringsMap := loadLang(s.ui, code)
+	if fileKV("/etc.defaults/synoinfo.conf", "os_name") == "SRM" {
+		swapDSMForSRM(stringsMap)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"lang": used, "strings": stringsMap})
+}
+
+// swapDSMForSRM makes the shared lang files say SRM on a Synology router.
+// Only the capitalised word DSM is changed, so placeholders such as {dsm} and
+// {dsm_build} are left alone.
+func swapDSMForSRM(m map[string]string) {
+	for k, v := range m {
+		m[k] = strings.ReplaceAll(v, "DSM", "SRM")
+	}
 }
 
 func loadLang(ui, code string) (string, map[string]string) {
@@ -572,14 +598,16 @@ func (s *server) writeSupportZip(zw *zip.Writer) error {
 		}
 	}
 	const pkgLog = "/var/log/packages/AutoBan.log"
-	if info, err := os.Lstat(pkgLog); err == nil && info.Mode().IsRegular() {
-		if err := addZipFile(zw, "AutoBan.log", pkgLog); err != nil {
-			if err := addZipBytes(zw, "AutoBan.log.unavailable.txt", []byte("AutoBan.log was not readable (/var/log/packages/AutoBan.log).\n")); err != nil {
-				return err
-			}
-		}
-	} else {
-		if err := addZipBytes(zw, "AutoBan.log.unavailable.txt", []byte("AutoBan.log was not readable (/var/log/packages/AutoBan.log).\n")); err != nil {
+	note := ""
+	if info, err := os.Lstat(pkgLog); err != nil {
+		note = fmt.Sprintf("AutoBan.log was not found (%s): %v\n", pkgLog, err)
+	} else if !info.Mode().IsRegular() {
+		note = fmt.Sprintf("AutoBan.log is not a regular file (%s, mode %s)\n", pkgLog, info.Mode())
+	} else if err := addZipFile(zw, "AutoBan.log", pkgLog); err != nil {
+		note = fmt.Sprintf("AutoBan.log was not readable (%s): %v\n", pkgLog, err)
+	}
+	if note != "" {
+		if err := addZipBytes(zw, "AutoBan.log.unavailable.txt", []byte(note)); err != nil {
 			return err
 		}
 	}
@@ -596,7 +624,7 @@ func (s *server) addSupportSysDB(zw *zip.Writer) error {
 	}
 	defer os.Remove(dest)
 	if err := addZipFile(zw, "synoautoblock.db", dest); err != nil {
-		msg := fmt.Sprintf("synoautoblock.db was not readable (%s).\n", dest)
+		msg := fmt.Sprintf("synoautoblock.db was not readable (%s): %v\n", dest, err)
 		return addZipBytes(zw, "synoautoblock.db.unavailable.txt", []byte(msg))
 	}
 	return nil
