@@ -85,7 +85,7 @@
   "lang_deny_black": "Seznam blokování",
   "lang_deny_white": "Seznam povolených",
   "lang_help_interval": "Jak často se automatický import spouští, když je plán zapnutý.\nblocklist.de aktualizuje seznam každých 30 minut.",
-  "lang_help_blocklist_typ": "Seznam z blocklist.de. Dokud URL seznamu ukazuje na lists.blocklist.de, při změně se upraví.",
+  "lang_help_blocklist_typ": "Seznamy z blocklist.de, lze jich vybrat více. all už obsahuje ostatní seznamy, další adresy přidává jen strongips.\nVlastní adresa v poli URL seznamu tento výběr nahradí.",
   "lang_help_import_ipv6": "Přebírá adresy IPv6 ze seznamu. Vypnuto je vynechá. Adresy, které už v seznamu blokování jsou, zůstanou.",
   "lang_help_source_url": "Adresa hlavního seznamu. Výchozí je zvolený seznam blocklist.de.",
   "lang_help_extra_sources": "Další seznamy, jedna adresa http nebo https na řádek. Chybný další zdroj nepřeruší běh.",

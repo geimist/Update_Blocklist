@@ -70,14 +70,14 @@
             </span>
             <input name="source_url" value="https://lists.blocklist.de/lists/all.txt">
           </label>
-          <label class="blocklist-typ">
-            <span class="field-label"><span data-i18n="lang_blocklist_typ">blocklist.de Typ</span><button type="button" class="info" data-help="lang_help_blocklist_typ">i</button></span>
-            <select name="blocklist_typ">
-              <option>all</option><option>ssh</option><option>mail</option><option>apache</option>
-              <option>imap</option><option>ftp</option><option>sip</option><option>bots</option>
-              <option>strongips</option><option>ircbot</option><option>bruteforcelogin</option>
-            </select>
-          </label>
+          <div class="field blocklist-typ">
+            <span class="field-label"><span id="types-label" data-i18n="lang_blocklist_typ">blocklist.de Typ</span><button type="button" class="info" data-help="lang_help_blocklist_typ">i</button></span>
+            <input type="hidden" name="blocklist_typ" value="all">
+            <div class="multi" id="types">
+              <button type="button" class="multi-toggle" id="types-toggle" aria-expanded="false" aria-controls="types-menu" aria-labelledby="types-label types-text"><span id="types-text">all</span></button>
+              <div class="multi-menu" id="types-menu" role="group" aria-labelledby="types-label" hidden></div>
+            </div>
+          </div>
           <label class="check"><input name="import_ipv6" type="checkbox"><span data-i18n="lang_import_ipv6">IPv6 importieren</span><button type="button" class="info" data-help="lang_help_import_ipv6">i</button></label>
         </div>
         <details>

@@ -26,12 +26,14 @@
 # version 0.14 by geimist       09.11.2026 / DSM 7.4    ➜ expired IPs are removed or renewed in one transaction after a successful download   #
 # version 0.15 by geimist       03.12.2026 / DSM 7.4    ➜ GeoIP uses the DSM xt_geoip country files, no MaxMind Python module                     #
 # version 0.16 by geimist       03.12.2026 / DSM 7.4    ➜ GeoIP filter stays in one Python run, no per-IP shell loop                             #
+# version 0.17 by geimist       28.12.2026 / DSM 7.4    ➜ several blocklist.de types can be combined, e.g. BLOCKLIST_TYP="ssh,mail"             #
 #                                                                                                                                               #
 #################################################################################################################################################
 
 # Deny=1 ➜ Blacklist / Deny=0 ➜ Whitelist
     Deny=1
 # Download from www.blocklist.de | Select Typ: {all} {ssh} {mail} {apache} {imap} {ftp} {sip} {bots} {strongips} {ircbot} {bruteforcelogin} 
+# Separate several types with commas, e.g. "ssh,mail". "all" contains every other list, only strongips can add addresses to it.
     BLOCKLIST_TYP="all" 
 # Delete IP after x Day's OR use 0 for permanent block 
     DELETE_IP_AFTER=7
@@ -742,6 +744,40 @@ write_apply_sql() {
     } > "$out"
 }
 
+# Loads every list in BLOCKLIST_TYP and writes the merged result to $1. One missing list fails the whole download.
+# Some lists are empty at times (e.g. ircbot). That is fine as long as another list has addresses.
+download_types() {
+    local out="$1" types typ dest failed=0
+    types="${BLOCKLIST_TYP//,/ }"
+    case " ${types} " in
+        *" all "*)
+            case " ${types} " in
+                *" strongips "*) types="all strongips" ;;
+                *) types="all" ;;
+            esac
+            ;;
+    esac
+    : > "${out}"
+    for typ in ${types}; do
+        dest="${work_tmp}/type_${typ}.txt"
+        # already loaded in an earlier attempt
+        if [ ! -s "${dest}" ]; then
+            if ! timeout 60 wget -q --timeout=10 --tries=5 -nv -O "${dest}" "https://lists.blocklist.de/lists/${typ}.txt" \
+                || { [ "${typ}" = all ] && [ ! -s "${dest}" ]; }; then
+                rm -f "${dest}"
+                echo "list not loaded: ${typ}"
+                failed=1
+                continue
+            fi
+            [ -s "${dest}" ] || echo "list is empty: ${typ}"
+        fi
+        # sort ends the last line, so that lists are not joined within a line
+        sort -u "${dest}" >> "${out}"
+    done
+    sort -u -o "${out}" "${out}"
+    return "${failed}"
+}
+
 # create temporary working directory & prepare variables
 # ---------------------------------------------------------------------
     work_tmp=$(mktemp -d -t tmp.XXXXXXXXXX)
@@ -781,7 +817,7 @@ write_apply_sql() {
 # load online IP-list:
     perf_phase_begin "download_blocklist"
     while [ "${attempts}" -lt "${MAX_ATTEMPTS}" ]; do
-        timeout 60 wget -q --timeout=10 --tries=5 -nv -O - "https://lists.blocklist.de/lists/${BLOCKLIST_TYP}.txt" | sort | uniq > "${online_list}"
+        download_types "${online_list}"
         exit_status=$?
         # Check the exit status and file size
         if [ "${exit_status}" -eq 0 ] && [ -s "${online_list}" ]; then

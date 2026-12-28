@@ -85,7 +85,7 @@
   "lang_deny_black": "Blokkeerlijst",
   "lang_deny_white": "Toegestane lijst",
   "lang_help_interval": "Hoe vaak de automatische import start als het schema aan staat.\nblocklist.de werkt de lijst elke 30 minuten bij.",
-  "lang_help_blocklist_typ": "Lijst van blocklist.de. Zolang de lijst-URL nog naar lists.blocklist.de wijst, wordt die bij een wijziging aangepast.",
+  "lang_help_blocklist_typ": "Lijsten van blocklist.de. Je kunt er meerdere kiezen. all bevat de andere lijsten al, alleen strongips voegt meer adressen toe.\nEen eigen adres in de lijst-URL vervangt deze keuze.",
   "lang_help_import_ipv6": "Neemt IPv6-adressen uit de lijst over. Uit laat ze weg. Adressen die al in de blokkeerlijst staan, blijven.",
   "lang_help_source_url": "Adres van de hoofdlijst. Standaard is de gekozen blocklist.de-lijst.",
   "lang_help_extra_sources": "Verdere lijsten, één http- of https-adres per regel. Een foutieve extra bron breekt de uitvoering niet af.",

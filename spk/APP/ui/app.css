@@ -132,7 +132,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 18px; display: grid; gap: 16p
 section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
 h2 { margin: 0 0 12px; font-size: 16px; }
 form, .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+label, .field { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 label.wide, details, .actions, .settings-grid { grid-column: 1 / -1; }
 .howto-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
 .howto-text a { color: var(--navy); }
@@ -229,6 +229,53 @@ input:not([type="checkbox"]):not([type="range"]), select, textarea {
   padding: 8px 10px;
   background: #fff;
 }
+.multi { position: relative; min-width: 0; }
+.multi-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.multi-toggle span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.multi-toggle::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.multi-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 8px 24px rgb(20 32 51 / 16%);
+}
+.multi-menu label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.multi-menu label:hover { background: var(--bg); }
+.multi-menu label.off { color: var(--muted); opacity: 0.6; cursor: default; }
 details { border-top: 1px solid var(--line); padding-top: 10px; }
 summary { cursor: pointer; font-weight: 600; color: var(--navy); margin-bottom: 10px; }
 .actions { display: flex; gap: 8px; align-items: center; }

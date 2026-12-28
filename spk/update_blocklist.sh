@@ -14,6 +14,7 @@
 # version 0.16 by geimist       09.11.2026 / DSM 7  ➜ monatliche Telemetrie kann works=0|1 der aktuellen Version mitsenden                      #
 # version 0.17 by geimist       03.12.2026 / DSM 7  ➜ GeoIP über die DSM-Bereichsdateien xt_geoip, ohne MaxMind-Python                          #
 # version 0.18 by geimist       03.12.2026 / DSM 7  ➜ GeoIP-Filter bleibt in einem Python-Lauf, ohne Shell-Schleife pro Adresse                 #
+# version 0.19 by geimist       28.12.2026 / DSM 7  ➜ several blocklist.de types can be combined (blocklist_typ, comma-separated)             #
 #################################################################################################################################################
 # One script for DSM 7, DSM 6 and SRM 1.x (DSM 5.2). The lines marked "SRM 1.x" are capability checks for the
 # older BusyBox (no comm, mktemp, readlink -f, "date -d +N days", new-style timeout). They only act when the
@@ -28,7 +29,8 @@ case "$dsm" in ''|*[!0-9]*) dsm=7 ;; esac
 # --- Standalone-Voreinstellungen (im Paket kommen die Werte aus app.db) ---
 # Deny=1 Blacklist / Deny=0 Whitelist
 Deny=1
-# blocklist.de Typ: all ssh mail apache imap ftp sip bots strongips ircbot bruteforcelogin
+# blocklist.de types: all ssh mail apache imap ftp sip bots strongips ircbot bruteforcelogin
+# Separate several types with commas, e.g. "ssh,mail". "all" can only be combined with strongips.
 BLOCKLIST_TYP="all"
 # Hauptliste. Leer lässt die Adresse aus dem Typ entstehen.
 SOURCE_URL=""
@@ -847,6 +849,81 @@ fetch_to() {
     fi
 }
 
+# Prints the known types in a fixed order, separated by commas. Falls back to "all".
+# "all" already contains the other lists, only strongips has additional addresses.
+normalize_types() {
+    local raw=",${1//[[:space:]]/,}," order typ out=""
+    case "$raw" in
+        *,all,*) order="all strongips" ;;
+        *) order="ssh mail apache imap ftp sip bots strongips ircbot bruteforcelogin" ;;
+    esac
+    for typ in $order; do
+        case "$raw" in
+            *",${typ},"*) out="${out:+${out},}${typ}" ;;
+        esac
+    done
+    printf '%s\n' "${out:-all}"
+}
+
+# An empty SOURCE_URL means that BLOCKLIST_TYP selects the lists. This also applies to the blocklist.de folder.
+# The address of a single known list takes precedence over the type. Any other address stays a custom list.
+resolve_source() {
+    local typ
+    case "$SOURCE_URL" in
+        https://lists.blocklist.de|https://lists.blocklist.de/|https://lists.blocklist.de/lists|https://lists.blocklist.de/lists/)
+            SOURCE_URL=""
+            ;;
+        https://lists.blocklist.de/lists/*.txt)
+            typ="${SOURCE_URL##*/}"
+            typ="${typ%.txt}"
+            case "$typ" in
+                all|ssh|mail|apache|imap|ftp|sip|bots|strongips|ircbot|bruteforcelogin)
+                    BLOCKLIST_TYP="$typ"
+                    SOURCE_URL=""
+                    ;;
+            esac
+            ;;
+    esac
+    BLOCKLIST_TYP=$(normalize_types "$BLOCKLIST_TYP")
+}
+
+# Loads every selected blocklist.de list. One missing list fails the whole download.
+# Some lists are empty at times (e.g. ircbot). That is fine as long as another list has addresses.
+download_types() {
+    local typ url dest failed types="${BLOCKLIST_TYP//,/ }" merged="${work_tmp}/types.txt"
+    attempts=0
+    while [ "$attempts" -lt "$MAX_ATTEMPTS" ]; do
+        failed=0
+        : > "$merged"
+        for typ in $types; do
+            url="https://lists.blocklist.de/lists/${typ}.txt"
+            dest="${work_tmp}/type_${typ}.txt"
+            # already loaded in an earlier attempt
+            if [ ! -s "$dest" ]; then
+                if ! fetch_to "$url" "$dest" || { [ "$typ" = all ] && [ ! -s "$dest" ]; }; then
+                    rm -f "$dest"
+                    failed=1
+                    log WARN "source not loaded (attempt $((attempts + 1))/${MAX_ATTEMPTS}): ${url}"
+                    continue
+                fi
+            fi
+            # sort ends the last line, so that lists are not joined within a line
+            sort -u "$dest" >> "$merged"
+        done
+        if [ "$failed" = 0 ] && [ -s "$merged" ]; then
+            for typ in $types; do
+                [ -s "${work_tmp}/type_${typ}.txt" ] || log WARN "blocklist.de list is empty: ${typ}"
+            done
+            cat "$merged"
+            return 0
+        fi
+        attempts=$((attempts + 1))
+        [ "$failed" = 0 ] && log WARN "selected lists are empty (attempt ${attempts}/${MAX_ATTEMPTS}): ${BLOCKLIST_TYP}"
+        [ "$attempts" -lt "$MAX_ATTEMPTS" ] && sleep 5
+    done
+    return 1
+}
+
 download_primary() {
     local url dest="${work_tmp}/primary.txt"
     if [ -n "${AUTOBAN_SOURCE_URL:-}" ]; then
@@ -854,7 +931,8 @@ download_primary() {
     elif [ -n "${SOURCE_URL:-}" ]; then
         url="$SOURCE_URL"
     else
-        url="https://lists.blocklist.de/lists/${BLOCKLIST_TYP}.txt"
+        download_types
+        return $?
     fi
     attempts=0
     while [ "$attempts" -lt "$MAX_ATTEMPTS" ]; do
@@ -1285,10 +1363,7 @@ fi
 [ "$IMPORT_IPV6" = 1 ] || IMPORT_IPV6=0
 [[ "${LOGLEVEL}" =~ ^[0-2]$ ]] || LOGLEVEL=1
 
-case "$BLOCKLIST_TYP" in
-    all|ssh|mail|apache|imap|ftp|sip|bots|strongips|ircbot|bruteforcelogin) ;;
-    *) BLOCKLIST_TYP="all" ;;
-esac
+resolve_source
 
 acquire_lock
 log INFO "run started (type ${BLOCKLIST_TYP}, expire after ${DELETE_IP_AFTER} days, GeoIP ${useGeoIP}, IPv6 ${IMPORT_IPV6})"

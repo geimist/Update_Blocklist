@@ -269,8 +269,57 @@ function jsonToLines(raw) {
 
 const INTERVALS = [5, 10, 30, 60, 120, 720, 1440];
 
+const BLOCKLIST_BASE = "https://lists.blocklist.de/lists/";
+const BLOCKLIST_TYPES = [
+  "all", "ssh", "mail", "apache", "imap", "ftp", "sip", "bots", "strongips", "ircbot", "bruteforcelogin",
+];
+
+// One type has its own address. For several types the folder is stored and the script loads each list.
 function blocklistURL(typ) {
-  return `https://lists.blocklist.de/lists/${typ || "all"}.txt`;
+  const list = typ || "all";
+  return list.includes(",") ? BLOCKLIST_BASE : `${BLOCKLIST_BASE}${list}.txt`;
+}
+
+// Type of a single blocklist.de list, or "" for any other address.
+function typeFromURL(url) {
+  const match = /^https:\/\/lists\.blocklist\.de\/lists\/([a-z]+)\.txt$/.exec(url.trim());
+  return match && BLOCKLIST_TYPES.includes(match[1]) ? match[1] : "";
+}
+
+function typeBoxes() {
+  return [...document.querySelectorAll("#types-menu input")];
+}
+
+// "all" contains the other lists, only strongips has additional addresses.
+function readTypes() {
+  const boxes = typeBoxes();
+  const all = boxes.some((box) => box.value === "all" && box.checked);
+  for (const box of boxes) {
+    box.disabled = all && box.value !== "all" && box.value !== "strongips";
+    if (box.disabled) box.checked = false;
+    box.parentElement.classList.toggle("off", box.disabled);
+  }
+  const typ = boxes.filter((box) => box.checked).map((box) => box.value).join(",") || "all";
+  document.querySelector("[name=blocklist_typ]").value = typ;
+  const text = document.getElementById("types-text");
+  text.textContent = typ.replaceAll(",", ", ");
+  text.title = text.textContent;
+  return typ;
+}
+
+function setTypes(typ) {
+  const list = (typ || "all").split(",");
+  for (const box of typeBoxes()) box.checked = list.includes(box.value);
+  readTypes();
+}
+
+function openTypes(open) {
+  const menu = document.getElementById("types-menu");
+  if (menu.hidden === !open) return;
+  menu.hidden = !open;
+  document.getElementById("types-toggle").setAttribute("aria-expanded", String(open));
+  // Shows "all" as checked if nothing was selected.
+  if (!open) setTypes(document.querySelector("[name=blocklist_typ]").value);
 }
 
 function shownSource(s) {
@@ -313,6 +362,7 @@ function fillForm(s) {
     if (el.type === "checkbox") el.checked = s[el.name] === "1";
     else if (el.name === "extra_sources") el.value = jsonToLines(s[el.name]);
     else if (el.name === "source_url") el.value = shownSource(s);
+    else if (el.name === "blocklist_typ") setTypes(typeFromURL(shownSource(s)) || s[el.name]);
     else if (el.name === "geoip_countries") {
       try { el.value = JSON.parse(s[el.name]).join(", "); }
       catch { el.value = s[el.name]; }
@@ -809,13 +859,45 @@ document.getElementById("interval-range").addEventListener("input", (ev) => {
   setIntervalMinutes(INTERVALS[Number(ev.target.value)]);
 });
 
-document.querySelector("[name=blocklist_typ]").addEventListener("change", (ev) => {
+for (const typ of BLOCKLIST_TYPES) {
+  const label = document.createElement("label");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.value = typ;
+  label.append(box, typ);
+  document.getElementById("types-menu").append(label);
+}
+setTypes("all");
+
+document.getElementById("types-menu").addEventListener("change", () => {
+  const typ = readTypes();
   const source = document.querySelector("[name=source_url]");
   const current = source.value.trim();
-  if (!current || /^https:\/\/lists\.blocklist\.de\/lists\/[a-z]+\.txt$/.test(current)) {
-    source.value = blocklistURL(ev.target.value);
+  if (!current || /^https:\/\/lists\.blocklist\.de\/lists\/([a-z]+\.txt)?$/.test(current)) {
+    source.value = blocklistURL(typ);
   }
 });
+
+document.querySelector("[name=source_url]").addEventListener("change", (ev) => {
+  const typ = typeFromURL(ev.target.value);
+  if (typ) setTypes(typ);
+});
+
+document.getElementById("types-toggle").addEventListener("click", () => {
+  openTypes(document.getElementById("types-menu").hidden);
+});
+
+document.getElementById("types").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape") return;
+  openTypes(false);
+  document.getElementById("types-toggle").focus();
+});
+
+for (const name of ["pointerdown", "focusin"]) {
+  document.addEventListener(name, (ev) => {
+    if (!document.getElementById("types").contains(ev.target)) openTypes(false);
+  });
+}
 
 (async function boot() {
   try {

@@ -85,7 +85,7 @@
   "lang_deny_black": "Blokkeringsliste",
   "lang_deny_white": "Tillatelsesliste",
   "lang_help_interval": "Hvor ofte den automatiske importen starter når tidsplanen er på.\nblocklist.de oppdaterer listen hvert 30. minutt.",
-  "lang_help_blocklist_typ": "Liste fra blocklist.de. Så lenge liste-URL-en fortsatt peker til lists.blocklist.de, oppdateres den ved bytte.",
+  "lang_help_blocklist_typ": "Lister fra blocklist.de. Du kan velge flere. all inneholder allerede de andre listene, bare strongips legger til flere adresser.\nEn egen adresse i liste-URL-en erstatter dette valget.",
   "lang_help_import_ipv6": "Tar med IPv6-adresser fra listen. Av utelater dem. Adresser som allerede står i blokkeringslisten, blir.",
   "lang_help_source_url": "Adresse til hovedlisten. Standard er den valgte blocklist.de-listen.",
   "lang_help_extra_sources": "Flere lister, én http- eller https-adresse per linje. En feilende ekstra kilde avbryter ikke kjøringen.",

@@ -85,7 +85,7 @@
   "lang_deny_black": "Lista blokowania",
   "lang_deny_white": "Lista dozwolonych",
   "lang_help_interval": "Jak często startuje automatyczny import, gdy harmonogram jest włączony.\nblocklist.de aktualizuje listę co 30 minut.",
-  "lang_help_blocklist_typ": "Lista z blocklist.de. Dopóki adres URL listy wskazuje na lists.blocklist.de, przy zmianie jest dostosowywany.",
+  "lang_help_blocklist_typ": "Listy z blocklist.de. Można wybrać kilka. all zawiera już pozostałe listy, tylko strongips dodaje kolejne adresy.\nWłasny adres w polu URL listy zastępuje ten wybór.",
   "lang_help_import_ipv6": "Przejmuje adresy IPv6 z listy. Wyłączone pomija je. Adresy już obecne na liście blokowania zostają.",
   "lang_help_source_url": "Adres listy głównej. Domyślnie jest to wybrana lista blocklist.de.",
   "lang_help_extra_sources": "Dalsze listy, jeden adres http lub https w wierszu. Błędne źródło dodatkowe nie przerywa uruchomienia.",

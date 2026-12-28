@@ -85,7 +85,7 @@
   "lang_deny_black": "Block list",
   "lang_deny_white": "Allow list",
   "lang_help_interval": "How often the automatic import starts while the schedule is on.\nblocklist.de updates the list every 30 minutes.",
-  "lang_help_blocklist_typ": "List from blocklist.de. While the list URL still points to lists.blocklist.de, it is updated when you change this.",
+  "lang_help_blocklist_typ": "Lists from blocklist.de. You can select several. all already contains the other lists, only strongips adds more addresses.\nYour own address in the list URL replaces this selection.",
   "lang_help_import_ipv6": "Imports IPv6 addresses from the list. Off leaves them out. Addresses already in the block list stay.",
   "lang_help_source_url": "Address of the main list. The default is the selected blocklist.de list.",
   "lang_help_extra_sources": "Further lists, one http or https address per line. A failed extra source does not abort the run.",

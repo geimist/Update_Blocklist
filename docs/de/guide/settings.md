@@ -11,8 +11,8 @@ Die Standardeinstellungen passen für die meisten NAS. Diese Seite erklärt, was
 | **Zeitplan aktiv** | an | Importiert die Listen automatisch. Ist er aus, läuft AutoBan nur über **Jetzt ausführen**. |
 | **Intervall** | 30 Minuten | Abstand zwischen zwei Importen, von 5 Minuten bis 24 Stunden. blocklist.de aktualisiert die Liste alle 30 Minuten, kürzere Abstände bringen daher selten etwas. |
 | **IP nach Tagen entfernen** | 7 | Nach dieser Zeit laufen importierte Adressen ab. Steht eine Adresse dann noch auf der Liste, wird sie erneuert. `0` sperrt dauerhaft. |
-| **blocklist.de Typ** | all | Die ganze Liste oder nur eine Art von Angriffen, etwa `ssh` oder `mail`. |
-| **Listen-URL** | blocklist.de | Adresse der Hauptliste. |
+| **blocklist.de Typ** | all | Die ganze Liste oder nur bestimmte Arten von Angriffen, etwa `ssh` und `mail`. Du kannst mehrere Typen auswählen. `all` enthält die anderen Listen bereits, nur `strongips` bringt weitere Adressen dazu. |
+| **Listen-URL** | blocklist.de | Adresse der Hauptliste. AutoBan trägt sie passend zum Typ ein. Eine eigene Adresse ersetzt die ausgewählten Typen. |
 | **IPv6 importieren** | aus | Übernimmt auch IPv6-Adressen. Schalte es ein, wenn dein Gerät aus dem Internet über IPv6 erreichbar ist. |
 
 ::: warning Dauerhaft sperren

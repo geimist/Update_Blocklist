@@ -85,7 +85,7 @@
   "lang_deny_black": "Liste de blocage",
   "lang_deny_white": "Liste d'autorisation",
   "lang_help_interval": "Fréquence de démarrage de l'import automatique lorsque la planification est activée.\nblocklist.de met à jour la liste toutes les 30 minutes.",
-  "lang_help_blocklist_typ": "Liste de blocklist.de. Tant que l'URL de la liste pointe encore vers lists.blocklist.de, elle est adaptée lors du changement.",
+  "lang_help_blocklist_typ": "Listes de blocklist.de. Vous pouvez en choisir plusieurs. all contient déjà les autres listes, seule strongips ajoute des adresses.\nUne adresse personnelle dans l'URL de la liste remplace ce choix.",
   "lang_help_import_ipv6": "Reprend les adresses IPv6 de la liste. Désactivé les ignore. Les adresses déjà présentes dans la liste de blocage restent.",
   "lang_help_source_url": "Adresse de la liste principale. Par défaut, il s'agit de la liste blocklist.de choisie.",
   "lang_help_extra_sources": "Autres listes, une adresse http ou https par ligne. Une source supplémentaire en erreur n'interrompt pas l'exécution.",

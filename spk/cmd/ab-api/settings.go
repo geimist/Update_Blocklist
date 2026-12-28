@@ -4,14 +4,35 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
 
-var blocklistTypes = map[string]bool{
-	"all": true, "ssh": true, "mail": true, "apache": true, "imap": true,
-	"ftp": true, "sip": true, "bots": true, "strongips": true, "ircbot": true,
-	"bruteforcelogin": true,
+// blocklistTypes is also the order in which a combination is stored.
+var blocklistTypes = []string{
+	"all", "ssh", "mail", "apache", "imap", "ftp", "sip", "bots", "strongips",
+	"ircbot", "bruteforcelogin",
+}
+
+// normalizeTypes checks a comma-separated list of blocklist.de types. "all" already
+// contains the other lists, only strongips has additional addresses.
+func normalizeTypes(v string) (string, error) {
+	chosen := map[string]bool{}
+	for _, typ := range strings.Split(v, ",") {
+		typ = strings.TrimSpace(typ)
+		if !slices.Contains(blocklistTypes, typ) {
+			return "", fmt.Errorf("unknown blocklist type")
+		}
+		chosen[typ] = true
+	}
+	var out []string
+	for _, typ := range blocklistTypes {
+		if chosen[typ] && (!chosen["all"] || typ == "all" || typ == "strongips") {
+			out = append(out, typ)
+		}
+	}
+	return strings.Join(out, ","), nil
 }
 
 var notifyLangs = map[string]bool{
@@ -58,10 +79,7 @@ func checkSetting(key, v string) (string, error) {
 		}
 		return v, nil
 	case "blocklist_typ":
-		if !blocklistTypes[v] {
-			return "", fmt.Errorf("unknown blocklist type")
-		}
-		return v, nil
+		return normalizeTypes(v)
 	case "source_url":
 		u, err := url.Parse(strings.TrimSpace(v))
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
