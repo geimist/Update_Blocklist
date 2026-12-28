@@ -1,3 +1,4 @@
-1.2.4 [2026-12-13]
+1.2.4 [2026-12-28]
     ● Changed to show SRM instead of DSM in the ui when running on SRM (@007revad)
+    ● Changed so in SRM AutoBan always stores it's data and logs on the USB drive - instead of the eMMC (@007revad)
     ● Bug fix for "Download support data" in SRM failing to download synoautoblock.db (@007revad)
