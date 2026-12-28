@@ -24,7 +24,7 @@ IP-Adressen wechseln den Besitzer. Eine Adresse, von der heute ein Angriff kommt
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
 | **Weitere Quellen** | keine | Zusätzliche Listen, eine URL pro Zeile. Siehe [Sperrlisten auswählen](/de/guide/lists). |
-| **GeoIP** und **Länder** | off | Übernimmt nur Adressen aus bestimmten Ländern oder lässt bestimmte Länder aus. |
+| **GeoIP** und **Länder** | off | Übernimmt nur Adressen aus bestimmten Ländern oder lässt bestimmte Länder aus. [Länderkürzel finden](#geoip) |
 | **Download-Versuche** | 5 | Wie oft die Hauptliste angefragt wird, bevor ein Lauf als gescheitert gilt. |
 | **Fehlversuche bis zur Meldung** | 3 | Nach so vielen Fehlern in Folge erhältst du eine DSM-Benachrichtigung. |
 | **Erfolge bis zur Entwarnung** | 6 | Nach so vielen erfolgreichen Läufen folgt die Entwarnung. |
@@ -38,7 +38,7 @@ IP-Adressen wechseln den Besitzer. Eine Adresse, von der heute ein Angriff kommt
 - `blockonly` behält nur Adressen aus den eingetragenen Ländern.
 - `blockother` lässt Adressen aus den eingetragenen Ländern weg und behält alle anderen.
 
-Länder trägst du als zweistellige Kürzel mit Komma ein, zum Beispiel `DE,AT,CH`. `blockonly` ist zusammen mit der Firewall sinnvoll. Wie das geht, steht unter [Große Listen klein halten](/de/guide/lists#keep-it-small).
+Länder trägst du als zweistellige Kürzel mit Komma ein, zum Beispiel `DE,AT,CH`. Alle Kürzel findest du in der [ISO-Länderliste](https://de.wikipedia.org/wiki/ISO-3166-1-Kodierliste) in der Spalte ALPHA-2. Achtung: Manche weichen vom Gewohnten ab, Großbritannien etwa ist `GB`, nicht `UK`. `blockonly` ist zusammen mit der Firewall sinnvoll. Wie das geht, steht unter [Große Listen klein halten](/de/guide/lists#keep-it-small).
 
 ## Läufe
 
@@ -58,7 +58,7 @@ Der interne Speicher eines Routers soll nicht öfter beschrieben werden als nöt
 
 - **Intervall:** Bleib beim Standard von 30 Minuten oder wähle ein längeres Intervall.
 - **USB-Laufwerk:** Schließe vor der Installation ein USB-Laufwerk an und lass es angeschlossen. Seit Version 1.2.4 speichert AutoBan dort Datenbank, Sicherungen und Protokolle. Fehlt das Laufwerk, nutzt AutoBan den internen Speicher und wechselt beim nächsten Start mit Laufwerk.
-- **Firewall und GeoIP:** Blockiere in der Firewall alle Zugriffe aus dem Internet und gib nur die Länder frei, die du wirklich brauchst. Stelle dann in AutoBan **GeoIP** auf `blockonly` und trage dieselben Länder ein. Um alle anderen kümmert sich die Firewall, die Blockliste bleibt klein und es wird weniger geschrieben. Ohne diese Firewall-Regeln lass GeoIP auf `off`, dem Standard.
+- **Firewall und GeoIP:** Blockiere in der Firewall alle Zugriffe aus dem Internet und gib nur die Länder frei, die du wirklich brauchst. Stelle dann in AutoBan **GeoIP** auf `blockonly` und trage dieselben Länder als [Kürzel](#geoip) ein. Um alle anderen kümmert sich die Firewall, die Blockliste bleibt klein und es wird weniger geschrieben. Ohne diese Firewall-Regeln lass GeoIP auf `off`, dem Standard.
 - **Sperrlisten:** Mit dieser Kombination und einem USB-Laufwerk kannst du auch größere Listen wie AbuseIPDB gut nutzen. In die Blockliste kommen nur die Adressen aus deinen freigegebenen Ländern.
 
 Die Schritte für NAS und Router stehen unter [Große Listen klein halten](/de/guide/lists#keep-it-small).

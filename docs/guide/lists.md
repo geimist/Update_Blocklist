@@ -73,7 +73,7 @@ Please also see the other [recommendations for routers](/guide/settings#router).
 ### 2. Set the filter in AutoBan
 
 1. Under **Advanced**, set **GeoIP** to `blockonly`.
-2. Under **Countries**, enter the same countries as in the firewall, for example `DE`.
+2. Under **Countries**, enter the same countries as in the firewall, for example `DE` for Germany. You can find the codes in the [ISO country list](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2#Officially_assigned_code_elements).
 3. Click **Save**, then **Run now**.
 
 AutoBan now imports only listed addresses from these countries.

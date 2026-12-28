@@ -73,7 +73,7 @@ Beachte auch die weiteren [Empfehlungen für Router](/de/guide/settings#router).
 ### 2. Filter in AutoBan setzen
 
 1. Stelle unter **Erweitert** die Einstellung **GeoIP** auf `blockonly`.
-2. Trage unter **Länder** dieselben Länder ein wie in der Firewall, zum Beispiel `DE`.
+2. Trage unter **Länder** dieselben Länder ein wie in der Firewall, zum Beispiel `DE` für Deutschland. Die Kürzel stehen in der [ISO-Länderliste](https://de.wikipedia.org/wiki/ISO-3166-1-Kodierliste) in der Spalte ALPHA-2.
 3. Klicke auf **Speichern** und dann auf **Jetzt ausführen**.
 
 AutoBan übernimmt jetzt nur noch gelistete Adressen aus diesen Ländern.

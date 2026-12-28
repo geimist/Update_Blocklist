@@ -24,7 +24,7 @@ IP addresses change hands. An address used for an attack today may belong to som
 | Setting | Default | Meaning |
 |---|---|---|
 | **Additional sources** | none | More lists, one URL per line. See [Choosing block lists](/guide/lists). |
-| **GeoIP** and **Countries** | off | Imports only addresses from certain countries, or leaves certain countries out. |
+| **GeoIP** and **Countries** | off | Imports only addresses from certain countries, or leaves certain countries out. [Find country codes](#geoip) |
 | **Download attempts** | 5 | How often the main list is requested before a run counts as failed. |
 | **Failures until notification** | 3 | You receive a DSM notification after this many failures in a row. |
 | **Successes until all-clear** | 6 | The all-clear follows after this many successful runs. |
@@ -38,7 +38,7 @@ IP addresses change hands. An address used for an attack today may belong to som
 - `blockonly` keeps only addresses from the countries you enter.
 - `blockother` leaves out addresses from the countries you enter and keeps all others.
 
-Enter countries as two-letter codes separated by commas, for example `DE,AT,CH`. `blockonly` makes sense together with the firewall. [Keeping large lists small](/guide/lists#keep-it-small) shows how.
+Enter countries as two-letter codes separated by commas, for example `DE,AT,CH`. You can find all codes in the [ISO country list](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2#Officially_assigned_code_elements). Some differ from what you might expect: the United Kingdom, for example, is `GB`, not `UK`. `blockonly` makes sense together with the firewall. [Keeping large lists small](/guide/lists#keep-it-small) shows how.
 
 ## Runs
 
@@ -58,7 +58,7 @@ A router's internal storage should not be written to more often than necessary. 
 
 - **Interval:** Keep the default of 30 minutes, or choose a longer interval.
 - **USB drive:** Connect a USB drive before installing, and leave it connected. Since version 1.2.4, AutoBan stores its database, backups and logs there. If no drive is connected, AutoBan uses the internal storage and switches the next time it starts with a drive.
-- **Firewall and GeoIP:** In the firewall, block all access from the internet and allow only the countries you really need. Then set **GeoIP** in AutoBan to `blockonly` and enter the same countries. The firewall takes care of all the others, the block list stays small, and less is written. Without these firewall rules, leave GeoIP on `off`, the default.
+- **Firewall and GeoIP:** In the firewall, block all access from the internet and allow only the countries you really need. Then set **GeoIP** in AutoBan to `blockonly` and enter the [codes](#geoip) of the same countries. The firewall takes care of all the others, the block list stays small, and less is written. Without these firewall rules, leave GeoIP on `off`, the default.
 - **Block lists:** With this combination and a USB drive, larger lists such as AbuseIPDB work well too. Only addresses from the countries you allow end up in the block list.
 
 [Keeping large lists small](/guide/lists#keep-it-small) lists the steps for NAS and router.
