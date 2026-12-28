@@ -130,7 +130,7 @@ function fillWorksNotice(el, text, withIssues) {
     return;
   }
   const link = document.createElement("a");
-  link.href = "https://github.com/geimist/Update_Blocklist/issues";
+  link.href = "https://github.com/geimist/AutoBan/issues";
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.textContent = t("lang_buttonissues");

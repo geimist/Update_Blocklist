@@ -1,0 +1,64 @@
+# Einstellungen
+
+Die Standardeinstellungen passen für die meisten NAS. Diese Seite erklärt, was du anpassen kannst. Eine Kurzerklärung zeigt auch das **i** neben jeder Einstellung in AutoBan.
+
+![Einstellungen von AutoBan mit geöffnetem Bereich Erweitert](/img/advanced-de.png)
+
+## Grundeinstellungen
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| **Zeitplan aktiv** | an | Importiert die Listen automatisch. Ist er aus, läuft AutoBan nur über **Jetzt ausführen**. |
+| **Intervall** | 30 Minuten | Abstand zwischen zwei Importen, von 5 Minuten bis 24 Stunden. blocklist.de aktualisiert die Liste alle 30 Minuten, kürzere Abstände bringen daher selten etwas. |
+| **IP nach Tagen entfernen** | 7 | Nach dieser Zeit laufen importierte Adressen ab. Steht eine Adresse dann noch auf der Liste, wird sie erneuert. `0` sperrt dauerhaft. |
+| **blocklist.de Typ** | all | Die ganze Liste oder nur eine Art von Angriffen, etwa `ssh` oder `mail`. |
+| **Listen-URL** | blocklist.de | Adresse der Hauptliste. |
+| **IPv6 importieren** | aus | Übernimmt auch IPv6-Adressen. Schalte es ein, wenn dein Gerät aus dem Internet über IPv6 erreichbar ist. |
+
+::: warning Dauerhaft sperren
+IP-Adressen wechseln den Besitzer. Eine Adresse, von der heute ein Angriff kommt, kann nächste Woche jemand anderem gehören. Deshalb empfehlen wir eine Ablaufzeit.
+:::
+
+## Erweitert
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| **Weitere Quellen** | keine | Zusätzliche Listen, eine URL pro Zeile. Siehe [Sperrlisten auswählen](/de/guide/lists). |
+| **GeoIP** und **Länder** | off | Übernimmt nur Adressen aus bestimmten Ländern oder lässt bestimmte Länder aus. |
+| **Download-Versuche** | 5 | Wie oft die Hauptliste angefragt wird, bevor ein Lauf als gescheitert gilt. |
+| **Fehlversuche bis zur Meldung** | 3 | Nach so vielen Fehlern in Folge erhältst du eine DSM-Benachrichtigung. |
+| **Erfolge bis zur Entwarnung** | 6 | Nach so vielen erfolgreichen Läufen folgt die Entwarnung. |
+| **Benachrichtigungssprache** | Auto | Nutzt die Benachrichtigungssprache deines Systems. |
+| **Liste** | Sperrliste | Lass hier **Sperrliste** stehen. **Freigabeliste** würde alle importierten Adressen als erlaubt eintragen. |
+| **Anonyme Nutzungsstatistik senden** | an bei Neuinstallation | Zeigt, auf welchen Geräten und Versionen AutoBan genutzt wird. [Mehr dazu](/de/security#statistics) |
+
+### GeoIP {#geoip}
+
+- `off` übernimmt alle Adressen.
+- `blockonly` behält nur Adressen aus den eingetragenen Ländern.
+- `blockother` lässt Adressen aus den eingetragenen Ländern weg und behält alle anderen.
+
+Länder trägst du als zweistellige Kürzel mit Komma ein, zum Beispiel `DE,AT,CH`. `blockonly` ist zusammen mit der Firewall sinnvoll. Wie das geht, steht unter [Große Listen klein halten](/de/guide/lists#keep-it-small).
+
+## Läufe
+
+Das Diagramm zeigt für jeden Tag die Gesamtzahl der gesperrten Adressen, die Größe der Liste und die neu hinzugefügten. Die Tabelle listet die einzelnen Läufe auf.
+
+![Diagramm und Tabelle der letzten Läufe](/img/runs-de.png)
+
+## Sicherungen {#backups}
+
+Vor jedem Import sichert AutoBan die Blockliste. Es gibt Sicherungen von verschiedenen Zeitpunkten, vom Ausgangszustand vor dem ersten Import bis zur letzten Stunde. Wähle eine aus und klicke auf **Wiederherstellen**. Die aktuelle Blockliste wird dabei ersetzt.
+
+**Blockliste leeren** löscht alle gesperrten Adressen, auch die von dir oder DSM eingetragenen. Zugelassene Adressen bleiben erhalten.
+
+## AutoBan auf dem Router (SRM) {#router}
+
+Der interne Speicher eines Routers soll nicht öfter beschrieben werden als nötig. Unter SRM empfehlen wir deshalb:
+
+- **Intervall:** Bleib beim Standard von 30 Minuten oder wähle ein längeres Intervall.
+- **USB-Laufwerk:** Schließe vor der Installation ein USB-Laufwerk an und lass es angeschlossen. Seit Version 1.2.4 speichert AutoBan dort Datenbank, Sicherungen und Protokolle. Fehlt das Laufwerk, nutzt AutoBan den internen Speicher und wechselt beim nächsten Start mit Laufwerk.
+- **Firewall und GeoIP:** Blockiere in der Firewall alle Zugriffe aus dem Internet und gib nur die Länder frei, die du wirklich brauchst. Stelle dann in AutoBan **GeoIP** auf `blockonly` und trage dieselben Länder ein. Um alle anderen kümmert sich die Firewall, die Blockliste bleibt klein und es wird weniger geschrieben. Ohne diese Firewall-Regeln lass GeoIP auf `off`, dem Standard.
+- **Sperrlisten:** Mit dieser Kombination und einem USB-Laufwerk kannst du auch größere Listen wie AbuseIPDB gut nutzen. In die Blockliste kommen nur die Adressen aus deinen freigegebenen Ländern.
+
+Die Schritte für NAS und Router stehen unter [Große Listen klein halten](/de/guide/lists#keep-it-small).
