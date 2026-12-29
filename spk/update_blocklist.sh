@@ -15,9 +15,10 @@
 # version 0.17 by geimist       03.12.2026 / DSM 7  ➜ GeoIP über die DSM-Bereichsdateien xt_geoip, ohne MaxMind-Python                          #
 # version 0.18 by geimist       03.12.2026 / DSM 7  ➜ GeoIP-Filter bleibt in einem Python-Lauf, ohne Shell-Schleife pro Adresse                 #
 # version 0.19 by geimist       28.12.2026 / DSM 7  ➜ several blocklist.de types can be combined (blocklist_typ, comma-separated)             #
+# version 0.20 by geimist       29.12.2026 / DSM 7  ➜ fix garbled extra source URLs if tr has no character classes (old BusyBox)              #
 #################################################################################################################################################
 # One script for DSM 7, DSM 6 and SRM 1.x (DSM 5.2). The lines marked "SRM 1.x" are capability checks for the
-# older BusyBox (no comm, mktemp, readlink -f, "date -d +N days", new-style timeout). They only act when the
+# older BusyBox (no comm, mktemp, readlink -f, tr classes, "date -d +N days", new-style timeout). They only act when the
 # tool is missing or fails, so they change nothing on DSM 6 and 7. The one real switch is $dsm: below 6 (SRM)
 # app.db is not tightened to 0600 because ab-api does not run as root there.
 
@@ -260,12 +261,15 @@ state_set_text() {
 }
 
 telemetry_new_uuid() {
+    # No tr with [:space:] or [:upper:] here: without class support it deletes the letters themselves.
     local u=""
     if [ -r /proc/sys/kernel/random/uuid ]; then
-        u=$(tr -d '[:space:]' < /proc/sys/kernel/random/uuid)
+        u=$(cat /proc/sys/kernel/random/uuid)
     elif command -v uuidgen >/dev/null 2>&1; then
-        u=$(uuidgen | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+        u=$(uuidgen)
     fi
+    u=${u//[[:space:]]/}
+    u=${u,,}
     [[ "$u" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$ ]] || return 1
     printf '%s' "$u"
 }
@@ -301,9 +305,10 @@ telemetry_device() {
     if [ -x /usr/syno/bin/synogetkeyvalue ]; then
         model=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/synoinfo.conf upnpmodelname 2>/dev/null || true)
     fi
-    model=$(printf '%s' "$model" | tr -d '[:space:]')
+    model=${model//[[:space:]]/}
     if [ -z "$model" ]; then
-        model=$(tr -d '[:space:]' < /proc/sys/kernel/syno_hw_version 2>/dev/null || true)
+        model=$(cat /proc/sys/kernel/syno_hw_version 2>/dev/null || true)
+        model=${model//[[:space:]]/}
         model=${model%-j}
     fi
     printf '%s' "$model"
@@ -951,7 +956,8 @@ download_extra() {
     local url dest="${work_tmp}/extra.txt" line
     [ -n "$EXTRA_SOURCES" ] || return 0
     while IFS= read -r line; do
-        url=$(printf '%s' "$line" | tr -d '[:space:]')
+        # SRM 1.x: tr without class support would delete the characters ":space" from the URL
+        url=${line//[[:space:]]/}
         [ -n "$url" ] || continue
         if fetch_to "$url" "$dest" && [ -s "$dest" ]; then
             cat "$dest"
@@ -1407,7 +1413,7 @@ if [ "$PACKAGE_MODE" = 1 ] && [ ! -f "${BACKUP_DIR}/pristine.db" ]; then
     db_backup || true
 fi
 
-countbefore=$(db_count | tr -d '[:space:]')
+countbefore=$(db_count | tr -d ' ')
 countbefore=${countbefore:-0}
 UNIXTIME=$(date +%s)
 UNIXTIME_DELETE_IP=$(future_unix "$DELETE_IP_AFTER")
@@ -1425,7 +1431,7 @@ db_export_rows "$rows_list" || { record_run fail "export failed"; log ERROR "sys
 build_workset "$rows_list" "$online_list" "$UNIXTIME" \
     "$all_ips" "$expired_ips" "$insert_candidates" "$renew_candidates" "$delete_base" "$blocklist_list" \
     || { record_run fail "workset failed"; log ERROR "working set could not be built"; function_exit 1; }
-CountExpiredIP=$(wc -l < "$expired_ips" | tr -d '[:space:]')
+CountExpiredIP=$(wc -l < "$expired_ips" | tr -d ' ')
 CountExpiredIP=${CountExpiredIP:-0}
 countofdiffs=$(wc -l < "$blocklist_list" | tr -d ' ')
 log INFO "online ${online_count}, new ${countofdiffs}, expired ${CountExpiredIP}"
@@ -1454,7 +1460,7 @@ if [ "$useGeoIP" = "blockonly" ] || [ "$useGeoIP" = "blockother" ]; then
             useGeoIP="off"
         else
             mv "$geoip_results" "$insert_list"
-            countadded=$(wc -l < "$insert_list" | tr -d '[:space:]')
+            countadded=$(wc -l < "$insert_list" | tr -d ' ')
             countadded=${countadded:-0}
             skipByGeoIP=$((countofdiffs - countadded))
             geoip_filtered=1
@@ -1484,9 +1490,9 @@ fi
 split_accepted "$insert_list" "$insert_candidates" "$renew_candidates" "$delete_base" \
     "$renew_final" "$insert_final" "$delete_final" \
     || { record_run fail "workset failed"; log ERROR "working set could not be built"; function_exit 1; }
-delete_count=$(wc -l < "$delete_final" | tr -d '[:space:]')
-renew_count=$(wc -l < "$renew_final" | tr -d '[:space:]')
-insert_count=$(wc -l < "$insert_final" | tr -d '[:space:]')
+delete_count=$(wc -l < "$delete_final" | tr -d ' ')
+renew_count=$(wc -l < "$renew_final" | tr -d ' ')
+insert_count=$(wc -l < "$insert_final" | tr -d ' ')
 delete_count=${delete_count:-0}
 renew_count=${renew_count:-0}
 insert_count=${insert_count:-0}
@@ -1495,7 +1501,7 @@ if [ "$delete_count" -ge 1 ] || [ "$renew_count" -ge 1 ] || [ "$insert_count" -g
     db_apply "$delete_final" "$renew_final" "$insert_final" "$UNIXTIME" "$UNIXTIME_DELETE_IP" >/dev/null \
         || { record_run fail "apply failed"; log ERROR "system database was not updated"; function_exit 1; }
 fi
-countafter=$(db_count | tr -d '[:space:]')
+countafter=$(db_count | tr -d ' ')
 countafter=${countafter:-0}
 
 if [ "$PACKAGE_MODE" != 1 ] && { [ "$LOGLEVEL" -eq 1 ] || [ "$LOGLEVEL" -eq 2 ]; }; then

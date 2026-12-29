@@ -1,4 +1,4 @@
-1.2.4 [2026-12-28]
-    ● Changed to show SRM instead of DSM in the ui when running on SRM (@007revad)
-    ● Changed so in SRM AutoBan always stores it's data and logs on the USB drive - instead of the eMMC (@007revad)
-    ● Bug fix for "Download support data" in SRM failing to download synoautoblock.db (@007revad)
+1.2.5 [2026-12-29]
+    ● Several blocklist.de types can now be selected and combined, e.g. ssh and mail
+    ● Bug fix for extra sources being skipped because of a garbled URL on devices with an older BusyBox (#10)
+    ● Bug fix for wrong device model names in the telemetry on these devices
