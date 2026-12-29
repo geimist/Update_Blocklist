@@ -28,9 +28,10 @@ cc -Wall legacy_selftest.c legacy_task.c -o /tmp/legacy_selftest && /tmp/legacy_
 shellcheck -S warning update_blocklist.sh spk/update_blocklist.sh
 
 # Build the packages, output goes to the repo root
-spk/build_spk.sh 1.2.4 --dsm7                   # default without a switch
-SKIP_BINARIES=1 spk/build_spk.sh 1.2.4 --dsm6   # reuse binaries from the previous run
-spk/build_spk_srm.sh 1.2.4
+spk/build_spk.sh <version> --dsm7                   # default without a switch
+SKIP_BINARIES=1 spk/build_spk.sh <version> --dsm6   # reuse binaries from the previous run
+spk/build_spk_srm.sh <version>
+# --beta (both build scripts) sets beta="yes" in the packed INFO
 ```
 
 The build needs Go, `zig` (cross-compiles the helper) and `rsvg-convert` or ImageMagick; `fakeroot` is optional.
@@ -48,7 +49,7 @@ mkdir -p /tmp/ab/var /tmp/ab/target
 cd spk && AUTOBAN_ROOT=/tmp/ab AUTOBAN_UI=$PWD/APP/ui ../.tools/go/bin/go run ./cmd/ab-api -http 127.0.0.1:8099
 ```
 
-Other test variables: `AUTOBAN_SYSDB`, `AUTOBAN_HELPER`, `AUTOBAN_SCRIPT`.
+Other test variables: `AUTOBAN_SYSDB`, `AUTOBAN_HELPER`, `AUTOBAN_SCRIPT`, `AUTOBAN_SKIP_AUTH=1` (CGI mode without DSM login). `AUTOBAN_SOURCE_URL` overrides the main list in `spk/update_blocklist.sh`.
 
 ### Website
 
@@ -84,16 +85,18 @@ UI ─> index.cgi ─> ab-api ────────────────�
 
 - **Import logic:** keep `update_blocklist.sh` and `spk/update_blocklist.sh` in step, including the embedded GeoIP Python code. Each has its own version history in its header.
 - **New setting:** `spk/internal/appdb/schema.sql`, its copy in `init_app_db()` and the loading in `load_package_config()` in `spk/update_blocklist.sh`, `settingKeys` and `checkSetting` in `spk/cmd/ab-api/settings.go`, plus the UI and language files. Also document it in `docs/guide/settings.md` and `docs/de/guide/settings.md`.
-- **UI texts:** `spk/APP/ui/lang/lang_*.json` (UI) and `spk/APP/ui/texts/*/strings` (DSM app name and notifications) in all 20 languages. Write "DSM" in `lang_*.json`; on SRM, `ab-api` replaces the word at runtime.
+- **blocklist.de types:** the list of known types is repeated in `spk/update_blocklist.sh` (`normalize_types`, `resolve_source`), `spk/cmd/ab-api/settings.go` and `spk/APP/ui/app.js`. The standalone script only names them in a comment and does not check them. `blocklist_typ` holds a comma-separated selection; `all` can only be combined with `strongips`.
+- **UI texts:** `spk/APP/ui/lang/lang_*.json` (UI) and `spk/APP/ui/texts/*/strings` (DSM app name and notifications) in all 20 languages. Write "DSM" in `lang_*.json`; on SRM, `ab-api` replaces the word at runtime. The SRM uninstall wizard has its own texts in `spk/PKG_SRM/WIZARD_UIFILES`.
 - **Package scripts:** `spk/PKG/` covers DSM 6 and 7, `spk/PKG_SRM/` is a separate variant for SRM. Apply shared changes to both.
-- **Release:** version in both `INFO` files, `spk/CHANGELOG` (current version only) and `spk/CHANGELOG_HISTORY`. The build sets the version only in the packed `INFO`.
+- **Icon:** `generate_icons.sh` renders `images/AutoBan.svg` for the UI and `spk/PKG` only. The icons in `spk/PKG_SRM` are tracked and must be copied by hand.
+- **Release:** version in both `INFO` files, `spk/CHANGELOG` (current version only) and `spk/CHANGELOG_HISTORY`. The build sets the version and `beta` only in the packed `INFO`; a manual `beta="yes"` in the source is overwritten. Beta builds need their own version number, because the UI asks once per version whether AutoBan works, and only in betas.
 
 `spk/APP/bin/update_blocklist.sh`, `spk/APP/share/*`, the binaries and the icons in `spk/APP/ui/images` and `spk/PKG` are build copies. Always change the source.
 
 ## Target system constraints
 
 - **DSM 6** has SQLite 3.10: no UPSERT (`ON CONFLICT DO UPDATE`), use `INSERT OR REPLACE` instead. Data lives in `etc`; `var` is a link created by the helper.
-- **SRM 1.x** has no `/bin/bash` and an old BusyBox (missing `comm`, `mktemp` and `readlink -f`, among others). The SRM package bundles a static bash and adjusts the shebangs when packing. Install scripts run as root there but `ab-api` does not, so the permissions on `app.db` are looser there.
+- **SRM 1.x** has no `/bin/bash` and an old BusyBox (missing `comm`, `mktemp` and `readlink -f`, among others). The SRM package bundles a static bash and adjusts the shebangs when packing. The BusyBox `tr` does not know character classes: `tr -d '[:space:]'` deletes the letters of the class name. Use bash expansion (`${x//[[:space:]]/}`, `${x,,}`) in `spk/update_blocklist.sh`. Install scripts run as root there but `ab-api` does not, so the permissions on `app.db` are looser there.
 - **Go 1.26.3 or later:** earlier 1.26 releases crash on ARM with kernel 3.2 (e.g. DS214+). The build checks this.
 - **ARMv7 without NEON:** do not simplify the `-mcpu` value in `spk/helper/build.sh`, or Armada XP fails with "Illegal instruction".
 - **SPK archives** must be ustar without macOS metadata, otherwise DSM reports an invalid file format.

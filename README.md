@@ -1,6 +1,6 @@
 ![Badge](https://hitscounter.dev/api/hit?url=https%3A%2F%2Fgithub.com%2Fgeimist%2FUpdate_Blocklist&label=Visitors&icon=github&color=%23ffc107&message=&style=flat&tz=Europe%2FBerlin)
 
-# Update_Blocklist
+# AutoBan
 
 **AutoBan website / Website zum Paket AutoBan:** [English](https://geimist.github.io/AutoBan/) | [Deutsch](https://geimist.github.io/AutoBan/de/)
 
@@ -42,4 +42,4 @@ Bei einer Neuinstallation sendet AutoBan einmal im Monat eine anonyme Nutzungsst
 
 Ein bisher per Aufgabenplaner gestartetes Root-Skript kann entfallen, sobald das Paket läuft. Die Standalone-Nutzung des Skripts bleibt möglich.
 
-<img width="926" height="614" alt="AutoBan" src="https://github.com/geimist/Update_Blocklist/blob/master/images/AutoBan_GUI.png?raw=true" />
+<img width="926" height="614" alt="AutoBan" src="https://github.com/geimist/AutoBan/blob/master/images/AutoBan_GUI.png?raw=true" />
