@@ -11,23 +11,43 @@ import (
 )
 
 func TestTelemetryShowPrompt(t *testing.T) {
-	if telemetryShowPrompt("", "1", "1.0", "", true) {
+	if telemetryShowPrompt(true, "", "1", "1.0", "", true) {
 		t.Fatal("empty version")
 	}
-	if telemetryShowPrompt("1.0", "1", "1.0", "", true) {
+	if telemetryShowPrompt(true, "1.0", "1", "1.0", "", true) {
 		t.Fatal("already answered")
 	}
-	if telemetryShowPrompt("1.0", "", "", "1.0", true) {
+	if telemetryShowPrompt(true, "1.0", "", "", "1.0", true) {
 		t.Fatal("deferred")
 	}
-	if !telemetryShowPrompt("1.0", "", "", "", true) {
+	if !telemetryShowPrompt(true, "1.0", "", "", "", true) {
 		t.Fatal("should ask")
 	}
-	if telemetryShowPrompt("1.0", "", "", "", false) {
+	if telemetryShowPrompt(true, "1.0", "", "", "", false) {
 		t.Fatal("no successful run")
 	}
-	if !telemetryShowPrompt("1.1", "1", "1.0", "", true) {
+	if !telemetryShowPrompt(true, "1.1", "1", "1.0", "", true) {
 		t.Fatal("new version should ask again")
+	}
+	if telemetryShowPrompt(false, "1.0", "", "", "", true) {
+		t.Fatal("stable version must not ask")
+	}
+}
+
+func TestPackageBeta(t *testing.T) {
+	for info, want := range map[string]bool{
+		"version=\"1.2.3\"\nbeta=\"yes\"\n": true,
+		"version=\"1.2.3\"\nbeta=\"no\"\n":  false,
+		"version=\"1.2.3\"\n":               false,
+	} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "INFO"), []byte(info), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s := &server{target: filepath.Join(dir, "target")}
+		if got := s.packageBeta(); got != want {
+			t.Fatalf("%q: got %v want %v", info, got, want)
+		}
 	}
 }
 

@@ -174,13 +174,15 @@ func (s *server) telemetrySnapshot(db *sql.DB) (telemetryView, error) {
 		Works:            current,
 		WorksVersion:     worksVersion,
 		Deferred:         version != "" && deferredVersion == version,
-		ShowPrompt:       telemetryShowPrompt(version, works, worksVersion, deferredVersion, okRun),
+		ShowPrompt:       telemetryShowPrompt(s.packageBeta(), version, works, worksVersion, deferredVersion, okRun),
 		TelemetryEnabled: enabled == "1",
 	}, nil
 }
 
-func telemetryShowPrompt(version, works, worksVersion, deferredVersion string, hasSuccess bool) bool {
-	if version == "" || !hasSuccess {
+// telemetryShowPrompt decides about the banner at the top of the page. Only beta
+// builds ask. The answer in the advanced settings is always available.
+func telemetryShowPrompt(beta bool, version, works, worksVersion, deferredVersion string, hasSuccess bool) bool {
+	if !beta || version == "" || !hasSuccess {
 		return false
 	}
 	if deferredVersion == version {
@@ -290,6 +292,16 @@ func newTelemetryUUID() (string, error) {
 }
 
 func (s *server) packageVersion() string {
+	return s.packageInfo("version")
+}
+
+// packageBeta reports whether INFO contains beta="yes" (build switch --beta).
+func (s *server) packageBeta() bool {
+	return s.packageInfo("beta") == "yes"
+}
+
+// packageInfo reads a key from the INFO file of the installed package.
+func (s *server) packageInfo(key string) string {
 	seen := map[string]bool{}
 	paths := []string{"/var/packages/AutoBan/INFO"}
 	if s != nil && s.target != "" {
@@ -300,13 +312,12 @@ func (s *server) packageVersion() string {
 			continue
 		}
 		seen[path] = true
-		if v := fileKV(path, "version"); v != "" {
+		if v := fileKV(path, key); v != "" {
 			return v
 		}
 	}
 	return ""
 }
-
 
 // SRM 1.x VERSION file contains productversion and buildnumber without " ".
 // The following is compatible for DSM and SRM

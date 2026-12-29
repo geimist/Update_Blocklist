@@ -2,15 +2,32 @@
 # Packt AutoBan_SRM_<version>.spk (SRM 1.x)
 # ./build_spk_srm.sh 1.2.2
 # ./build_spk_srm.sh -v=1.2.2
+# ./build_spk_srm.sh 1.2.2 --beta   sets beta="yes" in the packed INFO, otherwise it is always "no"
 # DSM 6/7 pakete: build_spk.sh
 
 set -eu
 root=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$root/.." && pwd)
-version=${1:-1.0.0}
-case "$version" in
-    -v=*) version=${version#-v=} ;;
-esac
+version=""
+beta=no
+for arg in "$@"; do
+    case "$arg" in
+        --beta) beta=yes ;;
+        -v=*) version=${arg#-v=} ;;
+        -*)
+            echo "unknown argument: $arg" >&2
+            exit 1
+            ;;
+        *)
+            if [ -n "$version" ]; then
+                echo "more than one version given: $arg" >&2
+                exit 1
+            fi
+            version=$arg
+            ;;
+    esac
+done
+[ -n "$version" ] || version=1.0.0
 
 # Das SRM-Paket nutzt PKG_SRM (mit WIZARD_UIFILES). update_blocklist.sh ist für DSM und SRM dasselbe Skript.
 pkg_dir=PKG_SRM
@@ -59,7 +76,10 @@ find "$stage" "$root/APP" -name '.DS_Store' -delete
 if command -v xattr >/dev/null 2>&1; then
     xattr -cr "$stage" "$root/APP" 2>/dev/null || true
 fi
-sed -i.bak "s/^version=.*/version=\"${version}\"/" "$stage/INFO"
+sed -i.bak \
+    -e "s/^version=.*/version=\"${version}\"/" \
+    -e "s/^beta=.*/beta=\"${beta}\"/" \
+    "$stage/INFO"
 rm -f "$stage/INFO.bak"
 
 # fakeroot ist auf manchen macOS-Hosts ohne SYSV-IPC unbrauchbar; DSM setzt
@@ -106,4 +126,4 @@ run_tar $tar_opts --exclude='.DS_Store' --exclude='._*' \
     run_tar $tar_opts --exclude='.DS_Store' --exclude='._*' \
         -cf "$out" INFO PACKAGE_ICON.PNG PACKAGE_ICON_256.PNG package.tgz conf scripts WIZARD_UIFILES
 )
-echo "wrote SRM $out"
+echo "wrote SRM $out (beta=${beta})"

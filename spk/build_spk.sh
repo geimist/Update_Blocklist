@@ -2,7 +2,7 @@
 # Packt AutoBan_DSM6_<version>.spk bzw. AutoBan_DSM7_<version>.spk
 #
 # Aufruf:
-#   ./build_spk.sh [version] [--dsm6|--dsm7]
+#   ./build_spk.sh [version] [--dsm6|--dsm7] [--beta]
 #   ./build_spk.sh --dsm6 1.2.2
 #   ./build_spk.sh -v=1.2.2 --dsm7
 #
@@ -16,6 +16,9 @@
 #   os_max_ver="6.9-99999"
 #   Datei: AutoBan_DSM6_<version>.spk
 #
+# --beta sets beta="yes" in the packed INFO, otherwise it is always "no".
+# Beta builds ask at the top of the UI whether AutoBan works.
+#
 # Dieselbe Vorlage spk/PKG/ wird verwendet. Nur INFO wird in der Stage angepasst.
 # Binaries und package.tgz entstehen einmal; für beide DSM-Pakete das Skript
 # nacheinander aufrufen (SKIP_BINARIES=1 beim zweiten Lauf spart den Rebuild).
@@ -25,13 +28,15 @@ root=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$root/.." && pwd)
 version=""
 dsm=7
+beta=no
 for arg in "$@"; do
     case "$arg" in
         --dsm6) dsm=6 ;;
         --dsm7) dsm=7 ;;
+        --beta) beta=yes ;;
         -v=*) version=${arg#-v=} ;;
         -h|--help)
-            sed -n '2,22p' "$0"
+            sed -n '2,24p' "$0"
             exit 0
             ;;
         -*)
@@ -96,6 +101,7 @@ if command -v xattr >/dev/null 2>&1; then
 fi
 sed -i.bak \
     -e "s/^version=.*/version=\"${version}\"/" \
+    -e "s/^beta=.*/beta=\"${beta}\"/" \
     -e "s/^os_min_ver=.*/os_min_ver=\"${os_min_ver}\"/" \
     -e "s/^os_max_ver=.*/os_max_ver=\"${os_max_ver}\"/" \
     "$stage/INFO"
@@ -119,4 +125,4 @@ run_tar $tar_opts --exclude='.DS_Store' --exclude='._*' \
     run_tar $tar_opts --exclude='.DS_Store' --exclude='._*' \
         -cf "$out" INFO PACKAGE_ICON.PNG PACKAGE_ICON_256.PNG package.tgz conf scripts
 )
-echo "wrote $out (DSM ${dsm}, ${os_min_ver} .. ${os_max_ver})"
+echo "wrote $out (DSM ${dsm}, ${os_min_ver} .. ${os_max_ver}, beta=${beta})"
