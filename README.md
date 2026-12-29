@@ -2,44 +2,58 @@
 
 # AutoBan
 
-**AutoBan website / Website zum Paket AutoBan:** [English](https://geimist.github.io/AutoBan/) | [Deutsch](https://geimist.github.io/AutoBan/de/)
+AutoBan automatically imports IP block lists into the block list of your Synology NAS (DSM 6 and DSM 7) or Synology router (SRM). By default it uses the list from [blocklist.de](https://www.blocklist.de/en/index.html), which contains addresses that have recently attacked other servers.
 
-aktualisiert / importiert von [blocklist.de](http://www.blocklist.de/de/index.html) gesperrte IPs in die IP-Blocklist des Synology DSM
+**Website and documentation:** [English](https://geimist.github.io/AutoBan/) | [Deutsch](https://geimist.github.io/AutoBan/de/)
 
-* der erste Programmlauf kann sehr lange dauern (~~ggf. über Stunden~~) / spätere Programmläufe dauern dann meist nur wenige Sekunden
-* aufgrund der sich schnell ändernten Onlineliste, läuft das Skript bei mir aller 10 Minuten
-* [step-by-step Anleitung](https://www.synology-forum.de/threads/staendige-anmeldeversuche-am-dsm.122250/post-1015901)
+<img width="825" alt="AutoBan settings" src="docs/public/img/settings-en.png" />
 
-([Quelle](https://www.synology-forum.de/threads/freigabe-blockierliste-automatisch-updaten.103687))
+## Features
 
---------------
-updates / imports IPs blocked by [blocklist.de](http://www.blocklist.de/de/index.html) into the IP blocklist of the Synology DSM
+- Web interface with its own schedule, run history and log
+- Selectable blocklist.de types and [additional block lists](https://geimist.github.io/AutoBan/guide/lists)
+- Imported addresses expire after a set number of days, or stay blocked permanently
+- Optional GeoIP filter and IPv6 import
+- Backups of the system block list that you can restore in the interface
+- DSM notification after repeated failures
 
-* the first program run can take a very long time (~~possibly over hours~~) / later program runs then usually take only a few seconds
-* due to the fast changing online list, the script runs every 10 minutes for me
+## Installation
 
-([Source](https://www.synology-forum.de/threads/freigabe-blockierliste-automatisch-updaten.103687))
+1. Download the file for your system from the [latest release](https://github.com/geimist/AutoBan/releases/latest):
 
-## AutoBan (DSM 6, DSM 7 und SRM Paket)
+   | System | File |
+   |---|---|
+   | DSM 7 | `AutoBan_DSM7_<version>.spk` |
+   | DSM 6 | `AutoBan_DSM6_<version>.spk` |
+   | SRM 1.2 or later | `AutoBan_SRM_<version>.spk` |
 
-Das Paket **AutoBan** kapselt dasselbe Skript mit Oberfläche, Zeitplan und einem kleinen setuid-Helfer. Das Skript [`update_blocklist.sh`](update_blocklist.sh) bleibt der lesbare Ablauf. Gebaut wird es unter `spk/`. Erstellt mit der Unterstützung von Cursor.
+2. Install it in Package Center using **Manual Install**.
+
+The [installation guide](https://geimist.github.io/AutoBan/guide/installation) covers each step, updates and uninstalling. You can also [add a package source](https://geimist.github.io/AutoBan/download#package-source) to get updates in Package Center. For a router, please read the [notes for SRM](https://geimist.github.io/AutoBan/guide/settings#router) first.
+
+## Standalone script
+
+[`update_blocklist.sh`](update_blocklist.sh) works on a NAS without the package. It imports the lists from blocklist.de only and has no interface.
+
+1. Copy the script to your NAS and adjust the variables at the top.
+2. Run it regularly as `root` in the DSM Task Scheduler.
+
+If you switch to the package, disable or delete this task.
+
+The script is based on work by Ruedi61 and AndiHeitzer in the German Synology forum: [original thread](https://www.synology-forum.de/threads/freigabe-blockierliste-automatisch-updaten.103687), [step-by-step guide](https://www.synology-forum.de/threads/staendige-anmeldeversuche-am-dsm.122250/post-1015901) (both in German).
+
+## Building the packages
+
+You need Go 1.26.3 or later, [Zig](https://ziglang.org/) and either `rsvg-convert` or ImageMagick.
 
 ```sh
-spk/build_spk.sh 1.0.0
+spk/build_spk.sh <version> --dsm7
+SKIP_BINARIES=1 spk/build_spk.sh <version> --dsm6   # reuses the binaries from the first build
+spk/build_spk_srm.sh <version>
 ```
 
-Dafür werden Go, `rsvg-convert` oder ImageMagick und `fakeroot` benötigt. Das Ergebnis ist `AutoBan_1.0.0.spk` (DSM 6, DSM 7 und SRM, x86_64, i686, armv7, armv8).
+The SPK files are written to the root of the repository. The package source is in [`spk/`](spk/), the website in [`docs/`](docs/).
 
-Nach der Installation im Paketzentrum besteht folgender Zustand:
+## Help
 
-- Einstellungen, Läufe, Protokoll und Sicherungen liegen in der AutoBan-Oberfläche.
-- Konfiguration und Statistik: `/var/packages/AutoBan/var/app.db`
-- Protokoll (maximal 1000 Zeilen): `/var/packages/AutoBan/var/log/autoban.log`
-- Sicherungen der Systemdatenbank: `/var/packages/AutoBan/var/db_backups/` (`pristine`, `latest`, `hour`, `day`, `week`, `month`)
-- Nur `ab-helper` schreibt `/etc/synoautoblock.db`.
-
-Bei einer Neuinstallation sendet AutoBan einmal im Monat eine anonyme Nutzungsstatistik (UID, Modell, DSM-Version, DSM-Build, AutoBan-Version, Architektur). Die UID dient nur dazu, eine Installation eindeutig zu zählen. Unter Einstellungen → Erweitert lässt sich das abschalten. Ein Update einer bestehenden Installation schaltet die Statistik nicht ein. Dieselbe Meldung kann dort zusätzlich mit Ja oder Nein sagen, ob AutoBan läuft; die Infobox zeigt die Werte dieser Installation.
-
-Ein bisher per Aufgabenplaner gestartetes Root-Skript kann entfallen, sobald das Paket läuft. Die Standalone-Nutzung des Skripts bleibt möglich.
-
-<img width="926" height="614" alt="AutoBan" src="https://github.com/geimist/AutoBan/blob/master/images/AutoBan_GUI.png?raw=true" />
+See the [FAQ](https://geimist.github.io/AutoBan/help/faq), or [open an issue](https://github.com/geimist/AutoBan/issues).
