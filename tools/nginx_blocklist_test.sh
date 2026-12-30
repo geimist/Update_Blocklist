@@ -94,15 +94,34 @@ info() {
     say "== nginx"
     command -v nginx || say "nginx not found"
     nginx -v 2>&1
+    # Compiled-in paths and modules. Empty on DSM, where nginx does not print them.
+    nginx -V 2>&1 | tr ' ' '\n' | grep -E '^--(prefix|conf-path|error-log-path|pid-path|user|group)=|realip|without-http_(access|geo)'
     pid=$(master_pid)
     say "master pid: ${pid:-none}, apparmor: $(cat "/proc/$pid/attr/current" 2>/dev/null)"
     say "config: $(main_conf)"
     if has_hook; then say "hook conf.d/http.*.conf: YES"; else say "hook conf.d/http.*.conf: NO"; fi
-    grep -nE '^[[:blank:]]*(include|error_log|access_log|real_ip_header|set_real_ip_from|listen)[[:blank:]]' "$(main_conf)"
+    grep -nE '^[[:blank:]]*(include|error_log|access_log|real_ip_header|set_real_ip_from|listen|http|server)[[:blank:]]' "$(main_conf)"
+    say "== web server processes"
+    for c in /proc/[0-9]*/cmdline; do
+        line=$(tr '\000' ' ' < "$c" 2>/dev/null)
+        case $line in
+            nginx:* | */nginx\ * | *httpd* | *apache2*) say "$line" ;;
+        esac
+    done | sort | uniq -c
+    say "== nginx config files found"
+    find /etc /etc.defaults /usr/local/etc /usr/syno/etc /usr/syno/share/nginx /var/tmp/nginx -name '*nginx*' 2>/dev/null | head -n 30
+    for f in $NGX_ETC/conf.d/http.*; do [ -e "$f" ] && say "$f"; done
+    say "== service definition"
+    for f in /etc/init/nginx.conf /usr/share/init/nginx.conf /usr/lib/systemd/system/nginx.service; do
+        [ -f $f ] && { say "$f"; grep -E '^(reload|respawn|exec|expect|start on|Exec)|nginx -|--nginx' $f; }
+    done
+    say "== logging"
+    grep -rh nginx /etc/syslog-ng /etc.defaults/syslog-ng 2>/dev/null | grep destination | sort -u | head -n 10
     say "== folders"
     ls -ld $NGX_ETC $NGX_ETC/conf.d $NGX_ETC/conf.d/ $TMP_PARENT 2>&1
     ls -l /var/log/nginx 2>&1
     say "== tools"
+    busybox 2>/dev/null | head -n 1
     for cmd in curl sqlite3 systemctl initctl iptables ipset; do
         say "$cmd: $(command -v $cmd 2>/dev/null || echo missing)"
     done
@@ -177,10 +196,11 @@ live() {
     prepare
     conf=$(main_conf)
     UI_PORT=
-    for p in 5000 8000; do
+    # Usual DSM and SRM port first, then every plain HTTP port in the config.
+    for p in 5000 8000 $(sed -n '/ssl/d; s/^[[:blank:]]*listen[[:blank:]]*\([0-9][0-9]*\)[ ;].*/\1/p' "$conf"); do
         [ "$(code 198.51.100.1 http://127.0.0.1:$p/)" != 000 ] && { UI_PORT=$p; break; }
     done
-    [ -n "$UI_PORT" ] || die "web interface answers neither on port 5000 nor 8000. If you changed the port, please tell us."
+    [ -n "$UI_PORT" ] || die "no web interface found on port 5000, 8000 or a port from the nginx config, nothing was changed"
     conf_ok "$conf" || die "the current nginx config already has an error, nothing was changed"
     say "== before (test proxy 000 is normal here)"
     show_codes
