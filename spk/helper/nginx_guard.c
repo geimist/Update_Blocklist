@@ -33,6 +33,7 @@
 #define LIST RUN_DIR "/list.conf"
 #define LIST_NEW RUN_DIR "/list.new"
 #define LIST_PREV RUN_DIR "/list.prev"
+#define STAMP RUN_DIR "/stamp" /* what the last complete check has seen */
 #define LOCK_FILE "/run/autoban.lock"
 #define STATUS_FILE "/run/autoban.status"
 /* Exists while nginx may still use rules whose files are already gone. */
@@ -50,13 +51,30 @@
 #ifndef MAX_COST_US
 #define MAX_COST_US 1000L
 #endif
+/* A list with fewer blocked networks than this is not worth it. */
+#ifndef MIN_RULES
+#define MIN_RULES 1000L
+#endif
+#ifndef THROTTLE_S
 #define THROTTLE_S (15 * 60)
+#endif
+#define FULL_CHECK_S (15 * 60)
+/* When a shortened list is tried in full length again. */
+#ifndef RETRY_S
+#define RETRY_S (60 * 60)
+#endif
+/* DSM writes its own blocks one by one, imports write many in the same second. */
+#define OWN_MAX "10"
 /* Addresses for the self-test. TEST_BLOCKED is reserved for documentation. */
 #define TEST_BLOCKED "192.0.2.1"
 #define TEST_LAN "192.168.0.1"
 #define TEST_PATH "/webdefault/images/logo.jpg"
 
-static long st_rules, st_skipped, st_cost = -1;
+/* entries: blocked entries of the DSM list, covered: those behind the rules */
+static long st_rules, st_entries, st_covered, st_skipped, st_cost = -1;
+/* Most rules this device can take, 0 = not reached yet, and when that was measured. */
+static long st_limit;
+static long long st_limited_at;
 static char main_conf[PATH_MAX];
 static char nginx_bin[64];
 
@@ -193,24 +211,28 @@ static int report(int code, const char *reason)
 {
     char text[512];
     snprintf(text, sizeof text,
-             "state=%s\nreason=%s\nrules=%ld\nmax_rules=%ld\nskipped=%ld\ncost_us=%ld\nmax_cost_us=%ld\nchecked=%lld\n",
-             code == NGX_ACTIVE ? "active" : code == NGX_STUCK ? "stuck" : "off", reason, st_rules, MAX_RULES, st_skipped, st_cost, MAX_COST_US,
-             (long long)time(NULL));
+             "state=%s\nreason=%s\nrules=%ld\nmax_rules=%ld\nentries=%ld\ncovered=%ld\nskipped=%ld\ncost_us=%ld\n"
+             "max_cost_us=%ld\nlimit=%ld\nlimited_at=%lld\nchecked=%lld\n",
+             code == NGX_ACTIVE ? "active" : code == NGX_STUCK ? "stuck" : "off", reason, st_rules, MAX_RULES, st_entries,
+             st_covered, st_skipped, st_cost, MAX_COST_US, st_limit, st_limited_at, (long long)time(NULL));
     put_file(STATUS_FILE ".tmp", STATUS_FILE, text);
     fputs(text, stdout);
     return code;
 }
 
-/* Keeps the last measured cost, it is only measured when the list changes. */
-static void load_cost(void)
+/* The cost is only measured when the list changes, so go on with the last values. */
+static void load_status(void)
 {
     char line[128];
     FILE *f = fopen(STATUS_FILE, "r");
     if (f == NULL)
         return;
     while (fgets(line, sizeof line, f) != NULL)
-        if (sscanf(line, "cost_us=%ld", &st_cost) == 1)
-            break;
+        if (sscanf(line, "rules=%ld", &st_rules) == 1 || sscanf(line, "entries=%ld", &st_entries) == 1
+            || sscanf(line, "covered=%ld", &st_covered) == 1 || sscanf(line, "skipped=%ld", &st_skipped) == 1
+            || sscanf(line, "cost_us=%ld", &st_cost) == 1 || sscanf(line, "limit=%ld", &st_limit) == 1
+            || sscanf(line, "limited_at=%lld", &st_limited_at) == 1)
+            continue;
     fclose(f);
 }
 
@@ -352,7 +374,7 @@ static int hex_text(const char *hex, char *dst, size_t len)
  */
 static const char *read_db(const char *sqlite, const char *db, struct net_list *allow, struct net_list *deny)
 {
-    char sql[512], line[2048];
+    char sql[768], line[2048];
     char *argv[] = {(char *)sqlite, "-batch", "-cmd", ".timeout 20000", "-cmd", ".headers off", (char *)db, sql, NULL};
     int p[2], bad_line = 0, bad_allow = 0;
     pid_t pid;
@@ -363,6 +385,7 @@ static const char *read_db(const char *sqlite, const char *db, struct net_list *
         return "db_unreadable";
     snprintf(sql, sizeof sql,
              "SELECT CAST(Deny AS INTEGER)||' '||ifnull(CAST(Type AS INTEGER),0)||' '||CAST(ExpireTime AS INTEGER)"
+             "||' '||ifnull(RecordTime IN (SELECT RecordTime FROM AutoBlockIP GROUP BY RecordTime HAVING count(*)<=" OWN_MAX "),0)"
              "||' '||hex(substr(IP,1,60))||' '||hex(CASE WHEN Type IN (2,3) THEN substr(ifnull(Meta,''),1,60) ELSE '' END) "
              "FROM AutoBlockIP WHERE Deny=0 OR ExpireTime=0 OR ExpireTime>%lld",
              (long long)time(NULL));
@@ -386,9 +409,10 @@ static const char *read_db(const char *sqlite, const char *db, struct net_list *
     }
     while (fgets(line, sizeof line, f) != NULL) {
         char hip[160] = "", hmeta[160] = "", ip[80], meta[80];
-        int is_deny, type;
+        int is_deny, type, own;
         long long expire;
-        if (sscanf(line, "%d %d %lld %159s %159s", &is_deny, &type, &expire, hip, hmeta) < 3) {
+        size_t first = deny->n;
+        if (sscanf(line, "%d %d %lld %d %159s %159s", &is_deny, &type, &expire, &own, hip, hmeta) < 4) {
             bad_line = 1;
             break;
         }
@@ -398,6 +422,11 @@ static const char *read_db(const char *sqlite, const char *db, struct net_list *
                 st_skipped++;
             else
                 bad_allow = 1;
+        }
+        for (; first < deny->n; first++) {
+            deny->v[first].own = own != 0;
+            /* a range can need several rules, but it is one entry */
+            deny->v[first].count = first + 1 == deny->n;
         }
         if (deny->n > (size_t)MAX_RULES * 2)
             break;
@@ -503,34 +532,15 @@ static int read_list(const char *path, struct net_list *allow, struct net_list *
     return 0;
 }
 
-enum change { SAME, GREW, URGENT };
-
-/* URGENT: the allow list differs or an address was unblocked before its time. */
-static enum change compare(const struct net_list *oa, const struct net_list *od, const struct net_list *na,
-                           const struct net_list *nd)
+static int same_nets(const struct net_list *a, const struct net_list *b)
 {
-    enum change c = SAME;
-    long long now = (long long)time(NULL);
-    size_t i, j = 0;
-    if (oa->n != na->n)
-        return URGENT;
-    for (i = 0; i < oa->n; i++)
-        if (net_cmp(&oa->v[i].n, &na->v[i].n) != 0)
-            return URGENT;
-    for (i = 0; i < od->n; i++) {
-        while (j < nd->n && net_cmp(&nd->v[j].n, &od->v[i].n) < 0) {
-            c = GREW;
-            j++;
-        }
-        if (j < nd->n && net_cmp(&nd->v[j].n, &od->v[i].n) == 0) {
-            j++;
-            continue;
-        }
-        if (od->v[i].expire == 0 || od->v[i].expire > now)
-            return URGENT;
-        c = GREW; /* only expired, no hurry */
-    }
-    return j < nd->n ? GREW : c;
+    size_t i;
+    if (a->n != b->n)
+        return 0;
+    for (i = 0; i < a->n; i++)
+        if (net_cmp(&a->v[i].n, &b->v[i].n) != 0)
+            return 0;
+    return 1;
 }
 
 /* ---- HTTP -------------------------------------------------------------- */
@@ -697,7 +707,7 @@ static double batch(const char *sock)
  * Loads the new list into a separate, short-lived nginx: checks the syntax,
  * that the rules work, and what they cost per request on this device. The
  * running nginx is not involved. The best of several short runs counts, so a
- * busy device does not turn the protection off by accident.
+ * busy device does not shorten the list by accident.
  */
 static const char *trial(int test_blocked)
 {
@@ -741,8 +751,13 @@ static const char *trial(int test_blocked)
              || (test_blocked && status_of(0, with, "/", TEST_BLOCKED) != 403)
              || status_of(0, without, "/", TEST_BLOCKED) != 404)
         reason = "trial_wrong_answer";
-    for (i = 0; i < 6 && reason == NULL; i++) {
-        double a = batch(with), b = batch(without);
+    /* Over the limit? Go on for some seconds, the device may be busy just now. */
+    for (i = 0; i < 18 && reason == NULL && (i < 6 || best_with - best_without > (double)MAX_COST_US); i++) {
+        double a, b;
+        if (i >= 6)
+            nap(400);
+        a = batch(with);
+        b = batch(without);
         if (a < 0 || b < 0)
             reason = "trial_failed";
         if (i == 0 || a < best_with)
@@ -933,6 +948,8 @@ static int unlink_all(void)
 {
     int had = exists(CONF_HTTP) || exists(LIST);
     int any = had || exists(CONF_DSM);
+    unlink(STAMP);
+    unlink(STAMP ".tmp");
     unlink(LIST);
     unlink(LIST_NEW);
     unlink(LIST_PREV);
@@ -1077,6 +1094,7 @@ int nginx_guard_remove(void)
 {
     if (begin() != 0)
         return 1;
+    /* This also forgets the limit, turning it on again starts with the full list. */
     if (off("removed") == NGX_STUCK)
         return NGX_STUCK;
     return exists(CONF_HTTP) || exists(CONF_DSM) || exists(LIST) ? 1 : 0;
@@ -1118,9 +1136,25 @@ const char *nginx_guard_lists(const char *sqlite, const char *db, struct net_lis
     return NULL;
 }
 
-int nginx_guard_active(void)
+int nginx_guard_rules(struct net_list *deny, struct stat *seen)
 {
-    return exists(LIST);
+    struct net_list allow = {0}, now = {0};
+    struct stat st;
+    if (stat(LIST, &st) != 0) {
+        net_free(deny);
+        memset(seen, 0, sizeof *seen);
+        return 0;
+    }
+    if (st.st_ino == seen->st_ino && st.st_mtime == seen->st_mtime && st.st_size == seen->st_size)
+        return 0;
+    /* A list that disappears while it is read is noticed next time. */
+    if (read_list(LIST, &allow, &now) != 0)
+        memset(&st, 0, sizeof st);
+    net_free(&allow);
+    net_free(deny);
+    *deny = now;
+    *seen = st;
+    return 1;
 }
 
 /* Inodes of the sockets a process has open. */
@@ -1207,79 +1241,244 @@ int nginx_guard_lookup(const char *sqlite, const char *db, const char *address)
     return 0;
 }
 
+/* ---- short check --------------------------------------------------------
+ *
+ * Reading and sorting a big list every minute is a waste as long as nothing has
+ * changed. The stamp describes the block list, the local networks and the rules
+ * as they were at the last complete check. If all of that is the same, only the
+ * state of the device and nginx is checked. When in doubt the check is complete.
+ */
+
+struct seen {
+    struct stat db;
+    unsigned long long local; /* hash of the local networks */
+    int ok;                   /* 0 = a change could go unnoticed, do not rely on it */
+};
+
+static void look(const char *db, struct seen *s)
+{
+    struct net_list l = {0};
+    char wal[PATH_MAX];
+    long long now = (long long)time(NULL);
+    size_t i, k;
+    memset(s, 0, sizeof *s);
+    if (stat(db, &s->db) != 0 || add_local(&l) != 0) {
+        net_free(&l);
+        return;
+    }
+    net_sort_unique(&l);
+    s->local = 14695981039346656037ULL;
+    for (i = 0; i < l.n; i++) {
+        for (k = 0; k < 16; k++)
+            s->local = (s->local ^ l.v[i].n.a[k]) * 1099511628211ULL;
+        s->local = (s->local ^ l.v[i].n.v6) * 1099511628211ULL;
+        s->local = (s->local ^ l.v[i].n.bits) * 1099511628211ULL;
+    }
+    net_free(&l);
+    /* Two writes in the same tick have the same time, so wait until it has passed. */
+    snprintf(wal, sizeof wal, "%s-wal", db);
+    s->ok = now - (long long)s->db.st_mtime >= 2 && now - (long long)s->db.st_ctime >= 2 && !exists(wal);
+}
+
+static int stamp_text(const struct seen *s, char *dst, size_t len)
+{
+    struct stat l;
+    int n;
+    if (!s->ok || stat(LIST, &l) != 0)
+        return -1;
+    n = snprintf(dst, len, "db %llu %llu %lld %lld.%09ld %lld.%09ld list %llu %lld %lld.%09ld local %llx",
+                 (unsigned long long)s->db.st_dev, (unsigned long long)s->db.st_ino, (long long)s->db.st_size,
+                 (long long)s->db.st_mtim.tv_sec, (long)s->db.st_mtim.tv_nsec, (long long)s->db.st_ctim.tv_sec,
+                 (long)s->db.st_ctim.tv_nsec, (unsigned long long)l.st_ino, (long long)l.st_size,
+                 (long long)l.st_mtim.tv_sec, (long)l.st_mtim.tv_nsec, s->local);
+    return n > 0 && (size_t)n < len ? 0 : -1;
+}
+
+/* "until" is the time at which the next complete check is due. */
+static void write_stamp(const struct seen *s, int blocked, long long until)
+{
+    char key[512], text[640];
+    unlink(STAMP);
+    if (stamp_text(s, key, sizeof key) != 0)
+        return;
+    snprintf(text, sizeof text, "%s\n%lld %lld %d\n", key, (long long)time(NULL), until, blocked);
+    put_file(STAMP ".tmp", STAMP, text);
+}
+
+static int stamp_valid(const struct seen *s, int *blocked)
+{
+    char key[512], line[512] = "";
+    long long from = 0, until = 0, now = (long long)time(NULL);
+    int ok = 0;
+    FILE *f = fopen(STAMP, "r");
+    if (f == NULL)
+        return 0;
+    if (stamp_text(s, key, sizeof key) == 0 && fgets(line, sizeof line, f) != NULL) {
+        line[strcspn(line, "\n")] = '\0';
+        ok = strcmp(line, key) == 0 && fscanf(f, "%lld %lld %d", &from, &until, blocked) == 3 && from <= now && now < until;
+    }
+    fclose(f);
+    return ok;
+}
+
+/* ---- apply --------------------------------------------------------------- */
+
+/* Puts as many rules into "use" as the limit allows. The allow list always stays complete. */
+static int shorten(const struct net_list *allow, const struct net_list *deny, long limit, struct net_list *use)
+{
+    long keep = limit - (long)allow->n;
+    size_t i;
+    net_free(use);
+    if (keep < (long)deny->n && keep < MIN_RULES)
+        return -1;
+    if (net_pick(deny, keep > 0 ? (size_t)keep : 0, use) != 0)
+        return -1;
+    st_rules = (long)(allow->n + use->n);
+    st_covered = 0;
+    for (i = 0; i < use->n; i++)
+        st_covered += use->v[i].count;
+    return 0;
+}
+
+static long long earlier(long long a, long long b)
+{
+    return a < b ? a : b;
+}
+
 int nginx_guard_apply(const char *sqlite, const char *db, int now)
 {
-    struct net_list allow = {0}, deny = {0}, old_allow = {0}, old_deny = {0};
+    struct net_list allow = {0}, deny = {0}, use = {0}, old_allow = {0}, old_deny = {0};
     struct net test;
     struct live live;
+    struct seen seen;
     struct stat st;
     const char *reason;
-    int installed, have_old;
-    enum change change = URGENT;
+    long old_rules, old_entries, old_covered, old_cost, limit;
+    long long clock, until;
+    int installed, have_old, urgent, probe, tries;
+    size_t i;
 
     if (begin() != 0)
         return 1;
-    load_cost();
+    load_status();
     if (nginx_bin[0] == '\0' || read_hooks(&live.dsm_port) != 0)
         return off("no_nginx_hook");
     if (!autoblock_on())
         return off("autoblock_off");
     if (nginx_gone())
         return off("nginx_not_running");
+    installed = exists(CONF_HTTP) && exists(CONF_DSM) && exists(LIST);
+    look(db, &seen); /* before the list is read, so that a later change is noticed */
+    if (installed && !now && access(db, R_OK) == 0 && stamp_valid(&seen, &live.blocked)) {
+        live.dsm_before = status_of(live.dsm_port, NULL, "/", TEST_LAN);
+        live.web = status_of(80, NULL, TEST_PATH, TEST_LAN) == 200;
+        if (live.dsm_before == 0 || live.dsm_before == 403)
+            return off("dsm_no_answer");
+        return live_ok(&live) ? report(NGX_ACTIVE, "ok") : off("self_test_failed");
+    }
 
+    old_rules = st_rules;
+    old_entries = st_entries;
+    old_covered = st_covered;
+    old_cost = st_cost;
+    st_rules = st_entries = st_covered = st_skipped = 0;
     reason = read_db(sqlite, db, &allow, &deny);
     if (reason != NULL)
         return off(reason);
+    if (deny.n > (size_t)MAX_RULES * 2)
+        return off("too_many_rules"); /* not read to the end, allowed addresses may be missing */
     if (deny.n == 0)
         return off("list_empty");
     if (add_local(&allow) != 0 || net_parse(TEST_BLOCKED, &test) != 0)
         return off("internal");
+    for (i = 0; i < deny.n; i++)
+        st_entries += deny.v[i].count;
     net_sort_unique(&allow);
     live.blocked = !net_contains(&allow, &test);
     if (net_add(&deny, &test, 0) != 0)
         return off("internal");
+    deny.v[deny.n - 1].own = 1; /* must survive the shortening */
+    deny.v[deny.n - 1].count = 0;
     net_sort_unique(&deny);
-    st_rules = (long)(allow.n + deny.n);
-    if (st_rules > MAX_RULES)
-        return off("too_many_rules");
+    net_merge(&deny);
 
-    installed = exists(CONF_HTTP) && exists(CONF_DSM);
     have_old = installed && read_list(LIST, &old_allow, &old_deny) == 0;
     live.dsm_before = status_of(live.dsm_port, NULL, "/", TEST_LAN);
     live.web = status_of(80, NULL, TEST_PATH, TEST_LAN) == 200;
     if (live.dsm_before == 0 || live.dsm_before == 403)
         return off("dsm_no_answer");
 
-    if (have_old) {
-        change = compare(&old_allow, &old_deny, &allow, &deny);
-        if (change == GREW && !now && stat(LIST, &st) == 0 && time(NULL) >= st.st_mtime
-            && time(NULL) - st.st_mtime < THROTTLE_S) {
-            st_rules = (long)(old_allow.n + old_deny.n);
-            change = SAME;
+    clock = (long long)time(NULL);
+    /* Urgent: the allow list differs or an address was unblocked before its time. */
+    urgent = !have_old || !same_nets(&old_allow, &allow) || net_unblocked(&old_deny, &deny, clock);
+    /* The device may only have been busy when the list was shortened, so try it in full now and then. */
+    probe = st_limit > 0 && (long)(allow.n + deny.n) > st_limit
+            && (clock - st_limited_at >= RETRY_S || clock < st_limited_at);
+    limit = st_limit > 0 && !probe ? st_limit : MAX_RULES;
+    for (tries = 0;; tries++) {
+        if (shorten(&allow, &deny, limit, &use) != 0) {
+            st_limit = 0; /* measure again next time */
+            return off(limit == MAX_RULES ? "too_many_rules" : "too_slow");
         }
-        if (change == SAME)
-            return live_ok(&live) ? report(NGX_ACTIVE, "ok") : off("self_test_failed");
-    }
-
-    /* An error in somebody else's file: change nothing, take ours away. */
-    if (!config_ok(main_conf, 1)) {
-        reason = "nginx_config_broken";
-        if (unlink_all()) {
-            if (config_ok(main_conf, 0))
-                reason = "list_rejected";
-            forget_rules();
+        if (!urgent) {
+            int same = same_nets(&old_deny, &use);
+            until = clock + FULL_CHECK_S;
+            if (st_limit > 0 && use.n < deny.n)
+                until = earlier(until, st_limited_at + RETRY_S);
+            if (!same && !now && stat(LIST, &st) == 0 && clock >= st.st_mtime && clock - st.st_mtime < THROTTLE_S) {
+                same = 1;
+                until = earlier(until, (long long)st.st_mtime + THROTTLE_S);
+                st_rules = old_rules;
+                st_entries = old_entries;
+                st_covered = old_covered;
+            }
+            if (same) {
+                unlink(LIST_NEW);
+                st_cost = old_cost;
+                if (!live_ok(&live))
+                    return off("self_test_failed");
+                write_stamp(&seen, live.blocked, until);
+                return report(NGX_ACTIVE, "ok");
+            }
         }
-        return report_off(reason);
-    }
 
-    if ((mkdir(RUN_DIR, 0755) != 0 && errno != EEXIST) || lstat(RUN_DIR, &st) != 0 || !S_ISDIR(st.st_mode)
-        || st.st_uid != 0 || write_list(LIST_NEW, &allow, &deny) != 0)
-        return off("write_failed");
-    reason = trial(live.blocked);
-    if (reason != NULL)
-        return off(reason);
+        /* An error in somebody else's file: change nothing, take ours away. */
+        if (tries == 0 && !config_ok(main_conf, 1)) {
+            reason = "nginx_config_broken";
+            if (unlink_all()) {
+                if (config_ok(main_conf, 0))
+                    reason = "list_rejected";
+                forget_rules();
+            }
+            return report_off(reason);
+        }
+
+        if ((mkdir(RUN_DIR, 0755) != 0 && errno != EEXIST) || lstat(RUN_DIR, &st) != 0 || !S_ISDIR(st.st_mode)
+            || st.st_uid != 0 || write_list(LIST_NEW, &allow, &use) != 0)
+            return off("write_failed");
+        reason = trial(live.blocked);
+        if (reason == NULL)
+            break;
+        if (strcmp(reason, "too_slow") != 0)
+            return off(reason);
+        if (tries == 3) {
+            st_limit = 0;
+            return off(reason);
+        }
+        /* The cost grows with the number of rules. Leave some room, the result varies. */
+        limit = (long)((double)st_rules * (double)MAX_COST_US * 0.8 / (double)st_cost);
+        if (probe && !urgent && limit < st_limit + st_limit / 4)
+            limit = st_limit; /* no real gain, keep the rules that are in place */
+        note("%ld us per request with %ld rules, shortening to %ld", st_cost, st_rules, limit);
+        probe = 0;
+        st_limit = limit > 0 ? limit : 1;
+        st_limited_at = clock;
+    }
+    if (limit == MAX_RULES)
+        st_limit = st_limited_at = 0;
 
     /* First the exemption for DSM, then the rules. */
+    unlink(STAMP);
     if (put_file(CONF_TMP, CONF_DSM, "# Written by AutoBan: DSM checks its block list itself\nallow all;\n") != 0)
         return off("write_failed");
     unlink(LIST_PREV);
@@ -1297,10 +1496,13 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
         reason = "self_test_failed";
     }
     /* Going back is only fine if nobody was to be unblocked. */
-    if (have_old && change == GREW) {
+    if (have_old && !urgent) {
         note("going back to the previous list");
         if (rename(LIST_PREV, LIST) == 0 && utimensat(AT_FDCWD, LIST, NULL, 0) == 0 && activate() && live_ok(&live)) {
-            st_rules = (long)(old_allow.n + old_deny.n);
+            st_rules = old_rules;
+            st_entries = old_entries;
+            st_covered = old_covered;
+            st_cost = old_cost;
             return report(NGX_ACTIVE, "kept_previous");
         }
     }

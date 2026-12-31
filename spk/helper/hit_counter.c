@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <limits.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -146,8 +147,9 @@ int hit_counter_run(const char *sqlite, const char *db, uid_t uid, gid_t gid)
 {
     static struct hit_seen seen;
     static unsigned char web[65536];
-    static struct hit_index allowed, denied;
-    struct net_list allow = {0}, deny = {0};
+    static struct hit_index allowed, denied, rules;
+    struct net_list allow = {0}, deny = {0}, in_nginx = {0};
+    struct stat rules_seen = {0};
     struct hit_sums cur;
     struct sigaction act;
     struct stat before, st;
@@ -198,6 +200,8 @@ int hit_counter_run(const char *sqlite, const char *db, uid_t uid, gid_t gid)
     hit_index_build(&allowed, &allow);
     hit_index_build(&denied, &deny);
     nginx_guard_web_ports(web);
+    nginx_guard_rules(&in_nginx, &rules_seen);
+    hit_index_build(&rules, &in_nginx);
 
     if (drop_root(uid, gid) != 0 || chdir("/") != 0)
         return fail("drop root");
@@ -275,7 +279,10 @@ int hit_counter_run(const char *sqlite, const char *db, uid_t uid, gid_t gid)
                 if (hit_parse(buf, (size_t)n, i, &s) != 0 || !hit_index_match(&denied, &s.src, clock)
                     || hit_index_match(&allowed, &s.src, clock) || !hit_is_new(&seen, &s, now))
                     continue;
-                cur.n[!web[s.dport] ? HIT_OTHER : nginx_guard_active() ? HIT_WEB_DENIED : HIT_WEB_OPEN]++;
+                if (nginx_guard_rules(&in_nginx, &rules_seen))
+                    hit_index_build(&rules, &in_nginx);
+                /* nginx knows no expiry, so every rule in the file counts */
+                cur.n[!web[s.dport] ? HIT_OTHER : hit_index_match(&rules, &s.src, LLONG_MIN) ? HIT_WEB_DENIED : HIT_WEB_OPEN]++;
                 dirty = 1;
             }
         }

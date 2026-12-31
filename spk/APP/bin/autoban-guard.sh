@@ -12,6 +12,8 @@
 #   nginx_boot        pending only: boot id, a restart ends the time limit
 #   nginx_off_reason  why the guard turned the protection off
 #   nginx_off_at      when it did (Unix time)
+#   nginx_limited     1 = the user was told that the protection has been missing or
+#                     incomplete for LIMITED_AFTER seconds, until it is complete again
 # After changing nginx_state, create guard.reload to wake the guard up.
 set -u
 PKG_VAR="/var/packages/AutoBan/var"
@@ -41,6 +43,8 @@ BOOT_DELAY=300
 BOOTFILE="${PKG_VAR}/guard.boot" # boot id and uptime at which DSM answered first
 CONFIRM_SECONDS=300
 MAX_FAILS=3
+BUSY_WAIT=900
+LIMITED_AFTER=7200
 
 case "$(uname -m)" in
     x86_64) bin=ab-helper-x86_64 ;;
@@ -63,6 +67,7 @@ trap 'p=$(cat "$PIDFILE" 2>/dev/null); [ "$p" = "$$" ] && rm -f "$PIDFILE"; exit
 
 fails=0         # failed attempts in a row
 kept=0          # new lists that did not work and were rolled back
+limited_since="" # uptime since which the protection is missing or incomplete
 force_off=0     # app.db could not be written, do not turn it on again
 last=""         # last logged result
 wait_s=$INTERVAL
@@ -166,10 +171,11 @@ phrase() {
     done
 }
 
-notify_off() {
+# $1 = key of the text
+notify() {
     local text major
     [ -x "$NOTIFY" ] || return 0
-    text=$(phrase msg_nginx_off)
+    text=$(phrase "$1")
     [ -n "$text" ] || return 0
     major=$(sed -n 's/^majorversion="\([0-9]*\)".*/\1/p' /etc.defaults/VERSION 2>/dev/null | head -n 1)
     if [ "${major:-7}" -ge 7 ]; then
@@ -201,7 +207,29 @@ COMMIT;" >/dev/null
     fi
     fails=0
     kept=0
-    notify_off
+    limited_since=""
+    notify msg_nginx_off
+}
+
+# Tells the user once if the protection is paused or uses a shortened list for long.
+# $1 = answer of the helper, $2 = its exit code
+watch_limited() {
+    local now covered entries
+    covered=$(sed -n 's/^covered=//p' <<< "$1")
+    entries=$(sed -n 's/^entries=//p' <<< "$1")
+    if [ "$2" = 0 ] && [ "${covered:-0}" -ge "${entries:-0}" ]; then
+        limited_since=""
+        [ -z "$(state_get nginx_limited)" ] || sql "DELETE FROM state WHERE key='nginx_limited';"
+        return 0
+    fi
+    now=$(uptime_s) || return 0
+    [ -n "$limited_since" ] || limited_since=$now
+    [ $((now - limited_since)) -ge "$LIMITED_AFTER" ] || return 0
+    [ -z "$(state_get nginx_limited)" ] || return 0
+    # Only if this can be remembered, otherwise the message would come every minute.
+    sql "INSERT INTO state(key,value) VALUES('nginx_limited','1');" || return 0
+    log "limited for more than $LIMITED_AFTER s"
+    notify msg_nginx_limited
 }
 
 # Succeeds while the time limit for the confirmation is running.
@@ -225,7 +253,11 @@ check() {
     if [ "$rc" = 0 ]; then
         fails=0
         [ "$reason" = kept_previous ] && kept=$((kept + 1))
-        [ "$kept" -lt "$MAX_FAILS" ] || turn_off "$1" self_test_failed
+        if [ "$kept" -ge "$MAX_FAILS" ]; then
+            turn_off "$1" self_test_failed
+        elif [ "$1" = on ]; then
+            watch_limited "$out" 0
+        fi
         return 0
     fi
     [ "$rc" != 4 ] || wait_s=300
@@ -233,8 +265,20 @@ check() {
         autoblock_off|list_empty|nginx_not_running|nginx_config_broken|db_unreadable|allow_list_unreadable|dsm_no_answer|shutting_down)
             # Not caused by the rules, they come back when it is over.
             fails=0
+            [ "$1" != on ] || watch_limited "$out" "$rc"
             ;;
-        too_slow|too_many_rules|list_rejected|self_test_failed|trial_wrong_answer|no_nginx_hook)
+        too_slow)
+            # Even a much shorter list was too slow, so the device is probably just
+            # busy. Every attempt costs time as well, so wait longer.
+            fails=$((fails + 1))
+            if [ "$1" != on ] || [ "$fails" -ge "$MAX_FAILS" ]; then
+                turn_off "$1" "$reason"
+            else
+                wait_s=$BUSY_WAIT
+                watch_limited "$out" "$rc"
+            fi
+            ;;
+        too_many_rules|list_rejected|self_test_failed|trial_wrong_answer|no_nginx_hook)
             turn_off "$1" "$reason"
             ;;
         *)

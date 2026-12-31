@@ -16,6 +16,8 @@
 #ifndef AUTOBAN_NGINX_GUARD_H
 #define AUTOBAN_NGINX_GUARD_H
 
+#include <sys/stat.h>
+
 #include "net_rules.h"
 
 #define NGX_ACTIVE 0
@@ -23,7 +25,8 @@
 #define NGX_STUCK 4
 
 /* now = 1 applies every change at once. Otherwise lists that only grew are
- * applied at most every 15 minutes, and everything else at once. */
+ * applied at most every 15 minutes, and everything else at once. If the rules
+ * would slow down nginx too much, only a part of the block list is used. */
 int nginx_guard_apply(const char *sqlite, const char *db, int now);
 int nginx_guard_remove(void);
 int nginx_guard_status(void);
@@ -34,6 +37,10 @@ int nginx_guard_lookup(const char *sqlite, const char *db, const char *address);
 const char *nginx_guard_lists(const char *sqlite, const char *db, struct net_list *allow, struct net_list *deny);
 /* Marks the ports nginx listens on, except those of the DSM interface. Needs root. */
 void nginx_guard_web_ports(unsigned char web[65536]);
-int nginx_guard_active(void);
+/*
+ * Reads the blocked networks nginx uses now, which can be fewer than in the list
+ * of DSM. "seen" remembers the file. Returns 1 if deny was read again.
+ */
+int nginx_guard_rules(struct net_list *deny, struct stat *seen);
 
 #endif

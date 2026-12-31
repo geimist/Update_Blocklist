@@ -35,6 +35,13 @@
       </div>
       <span id="works-banner-notice" class="works-notice" role="status"></span>
     </div>
+    <div id="protect-alert" class="legacy-warn protect-alert" role="alert" hidden>
+      <p><strong id="protect-alert-title"></strong> <span id="protect-alert-text"></span></p>
+      <div class="works-actions">
+        <button type="button" id="protect-alert-show" data-i18n="lang_protect_alert_show">Ansehen</button>
+        <button type="button" id="protect-alert-hide" class="ghost" data-i18n="lang_protect_alert_hide" hidden>Verstanden</button>
+      </div>
+    </div>
     <p id="legacy-task" class="legacy-warn" role="status" hidden></p>
     <section class="howto">
       <h2 data-i18n="lang_section_howto">Funktionsweise</h2>
@@ -175,10 +182,19 @@
           <li data-i18n="lang_protect_more_steps"></li>
           <li data-i18n="lang_protect_more_allowed"></li>
           <li data-i18n="lang_protect_more_limit"></li>
-          <li data-i18n="lang_protect_more_scope"></li>
-          <li data-i18n="lang_protect_more_gaps"></li>
           <li data-i18n="lang_protect_more_proxy"></li>
           <li data-i18n="lang_protect_more_rescue"></li>
+        </ul>
+      </details>
+      <details class="protect-more">
+        <summary data-i18n="lang_protect_gaps">Was ungeschützt bleibt</summary>
+        <ul>
+          <li data-i18n="lang_protect_more_scope"></li>
+          <li data-i18n="lang_protect_gaps_packages"></li>
+          <li data-i18n="lang_protect_more_gaps"></li>
+          <li data-i18n="lang_protect_gaps_relay"></li>
+          <li data-i18n="lang_protect_gaps_tip"></li>
+          <li data-i18n-html="lang_protect_gaps_link"></li>
         </ul>
       </details>
     </section>

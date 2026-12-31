@@ -129,19 +129,22 @@ Einen dauerhaften Prüf-Server im laufenden nginx gibt es bewusst nicht: Sein So
 Engpass ist die CPU: nginx prüft die Regeln bei jeder Anfrage der Reihe nach. Der Speicher spielt kaum eine Rolle. Deshalb misst AutoBan auf dem Gerät selbst.
 
 - Zwei Server in der Probe-Instanz, einer mit und einer ohne Regeln. Die Differenz ist der Aufwand durch die Regeln.
-- Mehrere kurze Messungen, der beste Wert zählt.
+- Sechs kurze Messungen, der beste Wert zählt. Liegt er über der Grenze, folgen bis zu zwölf weitere über einige Sekunden, damit eine kurze Lastspitze nicht zählt. Auf der vDSM7 kam im Test einmal 1.637 µs statt rund 500 µs heraus.
 - **Gemessene Grenze:** höchstens 1 ms zusätzlich pro Anfrage.
 - **Feste Obergrenze:** 500.000 Regeln.
-- Wird eine Grenze überschritten, bleibt der Schutz aus.
+- **Zusammenfassen ohne Verlust:** Benachbarte Adressen mit demselben Ablauf werden zu einem Netz, Adressen in einem gesperrten Netz entfallen. Auf der vDSM7 werden so aus 216.745 Adressen 159.400 Regeln (minus 27 %).
+- **Kürzen statt abschalten:** Ist die Liste zu langsam, kürzt AutoBan sie auf etwa 80 % der Grenze. Die Zulassungsliste bleibt immer vollständig. Vorrang haben Sperren, die DSM einzeln eingetragen hat (höchstens 10 mit demselben `RecordTime`), dann große Netze, danach entscheidet ein fester Zufallswert, damit die Auswahl stabil bleibt.
+- **Neuer Versuch mit der ganzen Liste** nach einer Stunde. Ist sie weiter zu langsam, bleiben die vorhandenen Regeln ohne Reload stehen, sofern nicht mindestens ein Viertel mehr Regeln möglich ist.
+- Aus geht der Schutz erst, wenn auch die gekürzte Liste mit 1.000 Sperren zu langsam ist, bei mehr als 1 Million Regeln vor dem Zusammenfassen oder wenn die Zulassungsliste allein die Grenze füllt.
 
 **Die UI zeigt die Grenze immer, nicht erst bei Überschreitung:**
 
 - Zahl der Regeln, gemessener Aufwand und welcher Anteil der Grenze erreicht ist
-- ab 80 % ein Hinweis, dass weitere Listen den Schutz abschalten können
-- bei Überschreitung der Grund (Messwert oder feste Obergrenze) und was hilft: weniger oder kleinere Listen, kürzere Sperrdauer, GeoIP-Filter
+- ab 80 % ein Hinweis, dass bei weiteren Adressen nur noch ein Teil der Blockliste gilt
+- bei gekürzter Liste, wie viele Adressen der Blockliste die Regeln abdecken (`covered` von `entries`)
 - vor dem Einschalten der Hinweis, dass es eine Grenze gibt und dass sie vom Gerät abhängt
 
-Schaltet eine neue Liste den Schutz ab, folgt eine DSM-Benachrichtigung.
+Schaltet AutoBan den Schutz ganz ab, folgt eine DSM-Benachrichtigung.
 
 ### Wächter
 
@@ -181,6 +184,10 @@ Die UI zeigt den **tatsächlichen** Zustand aus `nginx-status`, nicht die Einste
 
 Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 
+**Warnung ganz oben in der UI** (`#protect-alert`), wenn der Schutz gewollt ist, aber fehlt oder nur einen Teil der Adressen nutzt: abgeschaltet durch AutoBan (mit „Verstanden“ ausblendbar), pausiert, hängt, Wächter fehlt, gekürzte Liste. Hat der Nutzer den Schutz selbst ausgeschaltet oder nie eingeschaltet, erscheint nichts. Dauert „pausiert“ oder „gekürzt“ länger als 2 Stunden, folgt einmal eine DSM-Benachrichtigung (`msg_nginx_limited`, Merker `nginx_limited` in `state`).
+
+**Gekürzt werden nur die nginx-Regeln, nie die Blockliste von DSM.** UI und Website sagen das ausdrücklich.
+
 **So ist der Wächter umgesetzt** (`spk/APP/bin/autoban-guard.sh`)
 
 - Der Zeitplan startet ihn und startet ihn nach einem Absturz innerhalb von etwa 30 s neu.
@@ -191,12 +198,12 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 - Beim Herunterfahren entfernt das Paket nichts, weil `/run` ohnehin verschwindet. Läuft gerade eine Prüfung, startet der Helper nginx nicht wieder und meldet `shutting_down`. Das pausiert nur und schaltet die Funktion nicht ab.
 - Hyper Backup überträgt den Zustand nicht. Nach einer Wiederherstellung ist der Schutz aus und muss neu bestätigt werden.
 - Neu einschalten (API): `nginx_state=pending`, `nginx_deadline`, `nginx_boot` schreiben und `guard.reload` anlegen.
-- Offen: Die Texte `msg_nginx_off` und `help_nginx_off` fehlen noch in 18 Sprachen (Rückfall auf Englisch).
+- Offen: Die Texte `msg_nginx_off`, `msg_nginx_limited` und `help_nginx_off` fehlen noch in 18 Sprachen (Rückfall auf Englisch).
 
 **Weiter zu beachten**
 
-- `too_slow`, `too_many_rules`, `list_rejected` und `self_test_failed` schalten die Funktion aus. Sonst würde der Probelauf jede Minute wiederholt.
-- Eine Prüfung ohne Änderung braucht auf x86 etwa 0,2 s CPU-Zeit. Für schwache Geräte prüfen, ob sie bei unveränderter Datenbank kürzer ausfallen kann. **Mit 216.703 Regeln sind es auf der vDSM7 schon etwa 1,3 s CPU-Zeit pro Minute** (Aufwand pro Anfrage 0,72 ms, 72 % der Grenze). Vor der Beta angehen.
+- `too_many_rules`, `list_rejected` und `self_test_failed` schalten die Funktion aus. Sonst würde der Probelauf jede Minute wiederholt. Bei `too_slow` pausiert sie zweimal für 15 Minuten und geht erst beim dritten Mal in Folge aus, in der Bestätigungsfrist sofort.
+- **Kurze Prüfung:** Ohne Änderung liest der Helper die Liste nur noch alle 15 Minuten. `/run/autoban/stamp` hält fest, wie Datenbank (Inode, Größe, Zeiten), Regeldatei und lokale Netze bei der letzten vollständigen Prüfung aussahen. Der Selbsttest läuft weiter jede Minute. Im Zweifel ist die Prüfung vollständig, etwa wenn die Datenbank in den letzten 2 Sekunden geschrieben wurde. Gemessen auf der vDSM7 mit 216.745 Adressen: 0 bis 20 ms statt 1.300 ms CPU-Zeit pro Minute, vollständig etwa 1.500 ms. Test: `spk/helper/nginx_short_test.sh`.
 
 **Stand API und UI** (`spk/cmd/ab-api/protection.go`, Abschnitt `#protect` in `spk/APP/ui/`)
 
@@ -211,7 +218,7 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 Umgesetzt: `ab-helper count-hits`, `spk/APP/bin/autoban-counter.sh`, Aktion `hits` in `ab-api`, Abschnitt `#hits` in der UI. Zählt auch **ohne** eingeschalteten Schutz, ist von Haus aus aus und hat einen eigenen Schalter.
 
 - **Was zählt:** neue TCP-Verbindungen von Adressen der Blockliste. Zulassungsliste und lokale Netze zählen nicht, Wiederholungen desselben Versuchs auch nicht. Die Texte sprechen von „Versuchen“, nicht von „abgewehrten Angriffen“.
-- **Drei Summen pro Stunde:** Webseiten bei aktivem Schutz, Webseiten bei ausgeschaltetem Schutz, übrige Ports. „Webseiten“ sind alle Ports, auf denen nginx lauscht, außer denen der DSM-Oberfläche. Eigene Reverse-Proxy-Ports sind also dabei.
+- **Drei Summen pro Stunde:** Webseiten, von nginx abgewiesen, Webseiten ohne Schutz (ausgeschaltet oder Adresse nicht in den Regeln), übrige Ports. „Webseiten“ sind alle Ports, auf denen nginx lauscht, außer denen der DSM-Oberfläche. Eigene Reverse-Proxy-Ports sind also dabei.
 - **Keine IP-Adressen** in Dateien oder Datenbank. Die laufende Stunde liegt nur in `/run/autoban.hits`, danach in der Tabelle `hits`.
 - **Rechte:** Root nur zum Öffnen der Sockets und zum Lesen der Liste, danach dauerhaft abgegeben. Bei geänderter Liste endet der Prozess und wird neu gestartet.
 - **Last auf der vDSM7 mit 216.700 Regeln:** Start etwa 2 s CPU-Zeit (auch nach jeder Listenänderung), im Leerlauf nicht messbar, bei 12.000 Paketen pro Sekunde etwa 4 % eines Kerns. Mehr als 2.000 Pakete pro Sekunde wertet er nicht aus, bei einer Flut zählt er also zu wenig. 7 MB Arbeitsspeicher.
@@ -219,7 +226,7 @@ Umgesetzt: `ab-helper count-hits`, `spk/APP/bin/autoban-counter.sh`, Aktion `hit
 - **Messung auf einem echten NAS (30./31.12.2026, 1,0 Tage):** 41.217 Versuche, davon 2.394 (5,8 %) von 661 gesperrten Adressen, 1.578 davon auf Port 80 und 443.
 - Nicht sichtbar: die echte Adresse hinter QuickConnect-Relay oder einem vorgeschalteten Proxy.
 
-**Verlauf der Läufe überarbeitet** (`drawChart` in `app.js`): je ein Diagramm pro Größenordnung mit gemeinsamer Zeitachse, `HISTORY_CHART` und `HITS_CHART` beschreiben die Reihen. Der Zähler nutzt dieselbe Darstellung. Vor dem Release `runs-de.png` und `runs-en.png` in `docs/public/img` neu aufnehmen.
+**Verlauf der Läufe überarbeitet** (`drawChart` in `app.js`): je ein Diagramm pro Größenordnung mit gemeinsamer Zeitachse, `HISTORY_CHART` und `HITS_CHART` beschreiben die Reihen. Der Zähler nutzt dieselbe Darstellung. Die Bilder in `docs/public/img` (`runs`, `protect`, `hits`) sind mit Beispieldaten neu aufgenommen. Website: `docs/guide/web-protection.md` und `docs/de/guide/web-protection.md`, sie erscheint erst mit dem Merge nach `master`.
 
 ## Änderungen im Code
 

@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -143,6 +144,8 @@ int net_add(struct net_list *l, const struct net *n, long long expire)
         l->cap = cap;
     }
     l->v[l->n].n = *n;
+    l->v[l->n].own = 0;
+    l->v[l->n].count = 1;
     l->v[l->n].expire = expire;
     l->n++;
     return 0;
@@ -237,19 +240,23 @@ int net_cmp(const struct net *a, const struct net *b)
     return c != 0 ? c : (int)a->bits - (int)b->bits;
 }
 
+int net_covers(const struct net *outer, const struct net *n)
+{
+    struct net t = *n;
+    if (outer->v6 != n->v6 || outer->bits > n->bits)
+        return 0;
+    t.bits = outer->bits;
+    clear_host(&t);
+    return memcmp(t.a, outer->a, 16) == 0;
+}
+
 /* 1 if one network of the list covers n completely. */
 int net_contains(const struct net_list *l, const struct net *n)
 {
     size_t i;
-    for (i = 0; i < l->n; i++) {
-        struct net t = *n;
-        if (l->v[i].n.v6 != n->v6 || l->v[i].n.bits > n->bits)
-            continue;
-        t.bits = l->v[i].n.bits;
-        clear_host(&t);
-        if (memcmp(t.a, l->v[i].n.a, 16) == 0)
+    for (i = 0; i < l->n; i++)
+        if (net_covers(&l->v[i].n, n))
             return 1;
-    }
     return 0;
 }
 
@@ -266,12 +273,111 @@ void net_sort_unique(struct net_list *l)
     qsort(l->v, l->n, sizeof *l->v, rule_cmp);
     for (i = 1; i < l->n; i++) {
         struct net_rule *keep = &l->v[out];
-        if (net_cmp(&keep->n, &l->v[i].n) != 0)
+        if (net_cmp(&keep->n, &l->v[i].n) != 0) {
             l->v[++out] = l->v[i];
-        else if (keep->expire != 0 && (l->v[i].expire == 0 || l->v[i].expire > keep->expire))
+            continue;
+        }
+        if (keep->expire != 0 && (l->v[i].expire == 0 || l->v[i].expire > keep->expire))
             keep->expire = l->v[i].expire;
+        keep->own |= l->v[i].own;
+        keep->count += l->v[i].count;
     }
     l->n = out + 1;
+}
+
+/* 1 if a and b are the two halves of one network. */
+static int halves(const struct net *a, const struct net *b)
+{
+    struct net p = *a;
+    if (a->v6 != b->v6 || a->bits != b->bits || a->bits == 0)
+        return 0;
+    p.bits--;
+    clear_host(&p);
+    return net_covers(&p, b) && memcmp(p.a, a->a, 16) == 0 && memcmp(a->a, b->a, 16) != 0;
+}
+
+/*
+ * Halves are only joined if they expire together. Otherwise the end of one
+ * could not be told from the unblocking of the other, see net_unblocked.
+ */
+void net_merge(struct net_list *l)
+{
+    size_t i, out = 0; /* rules 0..out-1 are done and do not overlap */
+    for (i = 0; i < l->n; i++) {
+        struct net_rule r = l->v[i];
+        if (out > 0 && net_covers(&l->v[out - 1].n, &r.n)) {
+            l->v[out - 1].own |= r.own;
+            l->v[out - 1].count += r.count;
+            continue;
+        }
+        while (out > 0 && l->v[out - 1].expire == r.expire && halves(&l->v[out - 1].n, &r.n)) {
+            out--;
+            r.n = l->v[out].n;
+            r.n.bits--;
+            r.own |= l->v[out].own;
+            r.count += l->v[out].count;
+        }
+        l->v[out++] = r;
+    }
+    l->n = out;
+}
+
+/* A fixed number for every network, so that the choice is fair and stays the same. */
+static uint64_t lot(const struct net *n)
+{
+    uint64_t a, b;
+    memcpy(&a, n->a, 8);
+    memcpy(&b, n->a + 8, 8);
+    a = (a ^ (b * 0x9e3779b97f4a7c15ULL) ^ n->bits) * 0xbf58476d1ce4e5b9ULL;
+    a = (a ^ a >> 31) * 0x94d049bb133111ebULL;
+    return a ^ a >> 29;
+}
+
+/* Own blocks of the device first, then the networks with the most addresses. */
+static int pick_cmp(const void *a, const void *b)
+{
+    const struct net_rule *x = a, *y = b;
+    int wx = width(&x->n) - x->n.bits, wy = width(&y->n) - y->n.bits;
+    uint64_t lx, ly;
+    if (x->own != y->own)
+        return (int)y->own - (int)x->own;
+    if (wx != wy)
+        return wy - wx;
+    lx = lot(&x->n);
+    ly = lot(&y->n);
+    return lx != ly ? (lx < ly ? -1 : 1) : net_cmp(&x->n, &y->n);
+}
+
+int net_pick(const struct net_list *l, size_t keep, struct net_list *dst)
+{
+    dst->v = malloc((l->n ? l->n : 1) * sizeof *dst->v);
+    if (dst->v == NULL)
+        return -1;
+    dst->n = dst->cap = l->n;
+    if (l->n > 0)
+        memcpy(dst->v, l->v, l->n * sizeof *dst->v);
+    if (keep >= l->n)
+        return 0;
+    qsort(dst->v, dst->n, sizeof *dst->v, pick_cmp);
+    dst->n = keep;
+    qsort(dst->v, dst->n, sizeof *dst->v, rule_cmp);
+    return 0;
+}
+
+int net_unblocked(const struct net_list *old, const struct net_list *cur, long long now)
+{
+    size_t i, j = 0;
+    for (i = 0; i < old->n; i++) {
+        const struct net *n = &old->v[i].n;
+        /* cur has no overlaps, so only the last network that starts at or before n can cover it */
+        while (j + 1 < cur->n && net_cmp(&cur->v[j + 1].n, n) <= 0)
+            j++;
+        if (j < cur->n && net_covers(&cur->v[j].n, n))
+            continue;
+        if (old->v[i].expire == 0 || old->v[i].expire > now)
+            return 1;
+    }
+    return 0;
 }
 
 void net_free(struct net_list *l)

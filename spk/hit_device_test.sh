@@ -1,12 +1,12 @@
 #!/bin/bash
 # Tests the counter for attempts of blocked addresses with the installed package.
-# Only on a DSM test device: stops the package, changes the block list for a moment and
-# deletes the sums counted so far. Takes about 3 minutes. Run as root:
+# Only on a DSM test device: stops the package and changes the block list for a moment.
+# Sums counted so far and the switch are put back at the end. Takes about 3 minutes. Run as root:
 #   hit_device_test.sh HIT_SEND          (built from helper/hit_send.c)
 SEND=${1:?path of hit_send}
 export PATH=$PATH:/usr/syno/bin:/usr/syno/sbin
 P=/var/packages/AutoBan; DB=$P/var/app.db; LIVE=/run/autoban.hits; fail=0
-[ "$(id -u)" = 0 ] || { echo "run as root"; exit 2; }
+[ "$(id -u)" = 0 ] && [ -x "$SEND" ] || { echo "run as root, with the path of hit_send"; exit 2; }
 IP=$(ip -4 addr show scope global | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -n 1)
 A=203.0.113.77; B=203.0.113.78; SIX=3fff:77::1 OK6=3fff:78::1 # reserved for documentation
 case "$(uname -m)" in x86_64) arch=x86_64 ;; i686) arch=i686 ;; aarch64) arch=aarch64 ;; *) arch=armv7 ;; esac
@@ -18,6 +18,8 @@ api() {
     printf '%s' "$body" | su -s /bin/sh AutoBan -c "AUTOBAN_SKIP_AUTH=1 GATEWAY_INTERFACE=CGI/1.1 SERVER_PROTOCOL=HTTP/1.1 REMOTE_ADDR=127.0.0.1 \
         REQUEST_METHOD=$m CONTENT_TYPE=application/json CONTENT_LENGTH=${#body} QUERY_STRING='$1' SCRIPT_NAME=/index.cgi $P/target/bin/ui-bin/ab-api-$arch"
 }
+# New blocks can wait 15 minutes for nginx, so apply them at once.
+rules() { [ ! -e /run/autoban/list.conf ] || "$P/target/bin/helper/ab-helper-$arch" nginx-apply >/dev/null 2>&1; }
 worker() { for p in /proc/[0-9]*; do { tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null | grep -q "ab-helper-$arch count-hits" && echo "${p#/proc/}"; done; }
 live() { sed -n 's/^\(web_open\|web_denied\|other\)=0*\([0-9]\)/\2/p' $LIVE 2>/dev/null | tr '\n' ' '; }
 stored() { app "SELECT ifnull(sum(web_open),0)||' '||ifnull(sum(web_denied),0)||' '||ifnull(sum(other),0)||' ' FROM hits"; }
@@ -29,12 +31,22 @@ t() { # NAME SECONDS CONDITION
     done
     echo "ok    $1 ($i s)"
 }
-cleanup() { sys "DELETE FROM AutoBlockIP WHERE IPStd='test'"; api action=hits '{"do":"off"}' >/dev/null; sleep 2; app "DELETE FROM hits; DELETE FROM state WHERE key='hits_state'"; }
+cleanup() {
+    sys "DELETE FROM AutoBlockIP WHERE IPStd='test'"
+    api action=hits '{"do":"off"}' >/dev/null; sleep 2
+    app "DELETE FROM hits; INSERT INTO hits SELECT * FROM hits_saved; DROP TABLE hits_saved; DELETE FROM state WHERE key='hits_state'"
+    [ "$WAS" != on ] || api action=hits '{"do":"on"}' >/dev/null
+}
+app "SELECT 1 FROM hits_saved LIMIT 1" >/dev/null 2>&1 && { echo "table hits_saved is left from an aborted run, look at it first"; exit 2; }
+WAS=$(app "SELECT value FROM state WHERE key='hits_state'")
+api action=hits '{"do":"off"}' >/dev/null; sleep 2 # stores the sums of this hour
+app "CREATE TABLE hits_saved AS SELECT * FROM hits" || exit 2
 trap cleanup EXIT
 
-api action=hits '{"do":"off"}' >/dev/null; sleep 2; app "DELETE FROM hits"
+app "DELETE FROM hits"
 sys "DELETE FROM AutoBlockIP WHERE IPStd='test'"; block $A; block $SIX; block $OK6
 sys "UPDATE AutoBlockIP SET Deny=0 WHERE IP='$OK6'" # on the allow list
+rules
 # The first field changes with the protection, so remember which one counts.
 # shellcheck disable=SC2034 # used in the conditions
 if [ -e /run/autoban/list.conf ]; then web='0 5 ' web2='0 6 '; else web='5 0 ' web2='6 0 '; fi
@@ -46,7 +58,7 @@ t "without root" 20 '[ -n "$(ids)" ] && ! ids | grep -qw 0'
 "$SEND" $SIX ::1 80 2 >/dev/null; "$SEND" $OK6 ::1 80 7 >/dev/null; "$SEND" $B "$IP" 443 5 >/dev/null
 t "IPv4 and IPv6, ports, repeats, allow list, other addresses" 3 '[ "$(live)" = "${web}4 " ]'
 t "API adds the current hour" 1 'api "action=hits&days=7" | tail -n 1 | grep -q "\"other\":4"'
-w=$(worker); block $B
+w=$(worker); block $B; rules
 t "new list is read" 75 '[ -n "$(worker)" ] && [ "$(worker)" != "$w" ]'; sleep 4
 "$SEND" $B "$IP" 443 1 >/dev/null; t "new address counts, sums are kept" 3 '[ "$(live)" = "${web2}4 " ]'
 kill -9 "$(cat $P/var/counter.pid)"; t "script killed: helper ends as well" 5 '[ -z "$(worker)" ]'

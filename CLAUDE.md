@@ -26,6 +26,7 @@ cc -Wall legacy_selftest.c legacy_task.c -o /tmp/legacy_selftest && /tmp/legacy_
 cc -Wall net_rules_selftest.c net_rules.c -o /tmp/net_rules_selftest && /tmp/net_rules_selftest
 cc -Wall hit_selftest.c hit_core.c net_rules.c -o /tmp/hit_selftest && /tmp/hit_selftest
 # nginx_guard_test.sh: emergency tests of the nginx verbs, only on a DSM test device (kills nginx)
+# nginx_short_test.sh: short check and shortened list, only on a DSM test device with a big list
 
 # Guard of the nginx protection, with a fake helper (runs locally, about 5 s)
 spk/guard_test.sh

@@ -15,7 +15,7 @@ import (
 
 func TestProtectionStatus(t *testing.T) {
 	kv := func(state, reason string) map[string]string {
-		return map[string]string{"state": state, "reason": reason, "rules": "10", "cost_us": "55"}
+		return map[string]string{"state": state, "reason": reason, "rules": "10", "entries": "30", "covered": "20", "cost_us": "55"}
 	}
 	pend := map[string]string{"nginx_state": "pending", "nginx_deadline": "1200", "nginx_boot": "a"}
 	for _, c := range []struct {
@@ -40,6 +40,9 @@ func TestProtectionStatus(t *testing.T) {
 		p := protectionStatus(c.state, c.kv, c.uptime, "a")
 		if p.Status != c.status || p.Reason != c.cause || p.Remaining != c.remaining {
 			t.Errorf("%s: got %s/%s/%d want %s/%s/%d", c.name, p.Status, p.Reason, p.Remaining, c.status, c.cause, c.remaining)
+		}
+		if p.Rules != 10 || p.Entries != 30 || p.Covered != 20 {
+			t.Errorf("%s: got %d rules, %d entries, %d covered", c.name, p.Rules, p.Entries, p.Covered)
 		}
 	}
 }

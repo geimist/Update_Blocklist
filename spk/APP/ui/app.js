@@ -936,13 +936,44 @@ function protectDetail(p) {
   return t("lang_protect_detail_" + p.status);
 }
 
+function protectCovered(key, p) {
+  return fill(key, { covered: p.covered.toLocaleString(), entries: p.entries.toLocaleString() });
+}
+
 function protectWarning(p) {
   const off = p.status === "off" || p.status === "disabled";
   if (!p.guard) return t("lang_protect_warn_guard");
   if (off && !p.autoblock) return t("lang_protect_reason_autoblock");
   if (off && p.client_state === "blocked") return fill("lang_protect_warn_blocked", { ip: p.client });
+  if (p.active && p.covered < p.entries) {
+    return protectCovered("lang_protect_warn_short", p);
+  }
   if (p.active && protectUsage(p) >= 80) return t("lang_protect_warn_limit");
   return "";
+}
+
+/* What the user should see at the top of the page: the protection is wanted, but
+   missing or incomplete. Nothing is shown if the user has turned it off. */
+function protectAlert(p) {
+  if (!p || !p.available) return null;
+  if (p.status === "off" || (p.status === "pending" && p.guard)) return null;
+  if (p.status === "disabled") return { bad: true, hide: true, title: "disabled", text: protectReason(p.reason) };
+  if (p.status === "stuck") return { bad: true, title: "stuck", text: t("lang_protect_detail_stuck") };
+  if (!p.guard) return { bad: true, title: "guard", text: t("lang_protect_warn_guard") };
+  if (p.status === "paused") return { bad: true, title: "paused", text: protectDetail(p) };
+  if (p.active && p.covered < p.entries) return { title: "short", text: protectCovered("lang_protect_alert_covered", p) };
+  return null;
+}
+
+function drawProtectAlert() {
+  const a = protectAlert(protectInfo);
+  const box = document.getElementById("protect-alert");
+  box.classList.toggle("bad", !!(a && a.bad));
+  setText("protect-alert-title", a ? t("lang_protect_alert_" + a.title) : "");
+  setText("protect-alert-text", a ? a.text : "");
+  document.getElementById("protect-alert-hide").hidden = !(a && a.hide);
+  document.getElementById("protect-alert-hide").disabled = protectBusy;
+  box.hidden = !a;
 }
 
 function protectUsage(p) {
@@ -957,6 +988,7 @@ function setText(id, text) {
 }
 
 function drawProtect() {
+  drawProtectAlert();
   const p = protectInfo;
   const box = document.getElementById("protect");
   box.hidden = !(p && p.available);
@@ -1051,6 +1083,11 @@ document.getElementById("protect-on").addEventListener("click", () => {
 });
 document.getElementById("protect-confirm").addEventListener("click", () => postProtect("confirm"));
 document.getElementById("protect-off").addEventListener("click", () => postProtect("off"));
+document.getElementById("protect-alert-show").addEventListener("click", () => {
+  document.getElementById("protect").scrollIntoView({ behavior: "smooth" });
+});
+// Forgets the reason, so the state becomes a plain "off".
+document.getElementById("protect-alert-hide").addEventListener("click", () => postProtect("off"));
 setInterval(() => {
   if (protectInfo && protectInfo.status === "pending") drawProtect();
 }, 1000);

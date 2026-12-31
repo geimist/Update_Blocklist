@@ -49,6 +49,171 @@ static void rejects(const char *text)
     }
 }
 
+static void text(const struct net_list *l, char *dst)
+{
+    size_t i;
+    dst[0] = '\0';
+    for (i = 0; i < l->n; i++) {
+        char one[120], ip[80];
+        net_format(&l->v[i].n, ip, sizeof ip);
+        snprintf(one, sizeof one, "%s%s#%lld*%u%s", i ? " " : "", ip, l->v[i].expire, l->v[i].count, l->v[i].own ? "!" : "");
+        strcat(dst, one);
+    }
+}
+
+static void is(const char *name, const char *got, const char *want)
+{
+    if (strcmp(got, want) != 0) {
+        fprintf(stderr, "fail %s: %s\n", name, got);
+        failures++;
+    }
+}
+
+static void put(struct net_list *l, const char *net, long long expire)
+{
+    struct net n;
+    if (net_parse(net, &n) != 0 || net_add(l, &n, expire) != 0)
+        failures++;
+}
+
+/* old and cur: networks separated by one space, all of old expire at 100 */
+static void unblocked(const char *old, const char *cur, long long now, int want)
+{
+    struct net_list a = {0}, b = {0};
+    char copy[256], *p;
+    snprintf(copy, sizeof copy, "%s", old);
+    for (p = strtok(copy, " "); p != NULL; p = strtok(NULL, " "))
+        put(&a, p, 100);
+    snprintf(copy, sizeof copy, "%s", cur);
+    for (p = strtok(copy, " "); p != NULL; p = strtok(NULL, " "))
+        put(&b, p, 100);
+    net_sort_unique(&a);
+    net_sort_unique(&b);
+    net_merge(&b);
+    if (net_unblocked(&a, &b, now) != want) {
+        fprintf(stderr, "fail unblocked \"%s\" -> \"%s\" at %lld\n", old, cur, now);
+        failures++;
+    }
+    net_free(&a);
+    net_free(&b);
+}
+
+static void merging(void)
+{
+    struct net_list l = {0}, p = {0};
+    char s[1024];
+    size_t i;
+
+    put(&l, "9.9.9.0/24", 7);
+    put(&l, "9.9.9.77", 0); /* inside, although it stays longer */
+    put(&l, "1.0.0.3", 5);
+    put(&l, "1.0.0.1", 5);
+    put(&l, "1.0.0.0", 5);
+    put(&l, "1.0.0.2", 5);
+    put(&l, "1.0.0.4", 5);
+    put(&l, "1.0.0.5", 6); /* expires at another time */
+    put(&l, "2.0.0.1", 5); /* neighbours, but not halves of one network */
+    put(&l, "2.0.0.2", 5);
+    put(&l, "2001:db8::", 5);
+    put(&l, "2001:db8::1", 5);
+    net_sort_unique(&l);
+    for (i = 0; i < l.n; i++)
+        l.v[i].own = l.v[i].n.a[3] == 2; /* 1.0.0.2 and 2.0.0.2 */
+    net_merge(&l);
+    text(&l, s);
+    is("merge", s, "1.0.0.0/30#5*4! 1.0.0.4#5*1 1.0.0.5#6*1 2.0.0.1#5*1 2.0.0.2#5*1! 9.9.9.0/24#7*2 2001:db8::/127#5*2");
+    net_pick(&l, 4, &p);
+    text(&p, s);
+    is("pick", s, "1.0.0.0/30#5*4! 2.0.0.2#5*1! 9.9.9.0/24#7*2 2001:db8::/127#5*2");
+    net_free(&p);
+    net_pick(&l, 99, &p);
+    if (p.n != l.n)
+        failures++;
+    net_free(&p);
+    net_free(&l);
+
+    put(&l, "0.0.0.0/1", 0);
+    put(&l, "128.0.0.0/1", 0);
+    net_merge(&l);
+    text(&l, s);
+    is("merge everything", s, "0.0.0.0/0#0*2");
+    net_free(&l);
+    net_merge(&l);
+
+    unblocked("1.0.0.0 1.0.0.1", "1.0.0.0 1.0.0.1", 50, 0);
+    unblocked("1.0.0.0", "1.0.0.0 1.0.0.1", 50, 0);     /* joined with a new neighbour */
+    unblocked("1.0.0.0/31", "1.0.0.0", 50, 1);          /* half of it unblocked */
+    unblocked("1.0.0.0/31", "1.0.0.1", 50, 1);
+    unblocked("1.0.0.0/31", "1.0.0.0", 100, 0);         /* expired */
+    unblocked("1.0.0.7", "1.0.0.0/24 1.0.2.0", 50, 0);
+    unblocked("1.0.0.7 1.0.1.0", "1.0.0.0/24 1.0.2.0", 50, 1);
+    unblocked("1.0.0.7", "", 50, 1);
+    unblocked("", "1.0.0.7", 50, 0);
+    unblocked("2001:db8::1", "1.0.0.0 255.0.0.0/8", 50, 1);
+    unblocked("1.0.0.0 2001:db8::1", "1.0.0.0 2001:db8::/32", 50, 0);
+}
+
+/* Random lists in a small address space: merging must never change who is blocked. */
+static void random_lists(void)
+{
+    unsigned int seed = 1;
+    int round, bad = 0;
+    for (round = 0; round < 3000; round++) {
+        struct net_list a = {0}, b = {0}, p = {0}, prev = {0};
+        unsigned int total = 0, i, k;
+        int rules, removed, gone = 0;
+        seed = seed * 1103515245u + 12345u;
+        rules = 1 + (int)(seed >> 16) % 60;
+        for (i = 0; i < (unsigned int)rules; i++) {
+            char t[40];
+            seed = seed * 1103515245u + 12345u;
+            snprintf(t, sizeof t, "10.0.0.%u/%u", seed >> 16 & 63, seed >> 24 & 7 ? 32 : 29 + (seed >> 28 & 3));
+            put(&a, t, 100 + (seed >> 22 & 1));
+        }
+        net_sort_unique(&a);
+        net_pick(&a, a.n, &b);
+        net_merge(&b);
+        net_pick(&b, b.n / 2, &p);
+        for (i = 0; i < b.n; i++)
+            total += b.v[i].count;
+        for (i = 1; i < b.n; i++)
+            bad += net_covers(&b.v[i - 1].n, &b.v[i].n) || net_cmp(&b.v[i - 1].n, &b.v[i].n) >= 0;
+        for (k = 0; k < 64; k++) {
+            struct net n;
+            char t[40];
+            snprintf(t, sizeof t, "10.0.0.%u", k);
+            net_parse(t, &n);
+            bad += net_contains(&a, &n) != net_contains(&b, &n);
+            bad += net_contains(&p, &n) && !net_contains(&b, &n);
+        }
+        bad += total != (unsigned int)rules || p.n != b.n / 2;
+        bad += net_unblocked(&p, &b, 0) || net_unblocked(&b, &b, 0);
+        /* take one row away: noticed exactly if an address is free now */
+        net_pick(&a, a.n, &prev);
+        removed = (int)(seed >> 8) % (int)prev.n;
+        memmove(prev.v + removed, prev.v + removed + 1, (prev.n - (size_t)removed - 1) * sizeof *prev.v);
+        prev.n--;
+        net_merge(&prev);
+        for (k = 0; k < 64; k++) {
+            struct net n;
+            char t[40];
+            snprintf(t, sizeof t, "10.0.0.%u", k);
+            net_parse(t, &n);
+            gone |= net_contains(&b, &n) && !net_contains(&prev, &n);
+        }
+        if (gone && !net_unblocked(&b, &prev, 0))
+            bad++;
+        net_free(&a);
+        net_free(&b);
+        net_free(&p);
+        net_free(&prev);
+    }
+    if (bad) {
+        fprintf(stderr, "fail random lists: %d\n", bad);
+        failures++;
+    }
+}
+
 int main(void)
 {
     struct net_list l = {0};
@@ -118,5 +283,7 @@ int main(void)
         failures++;
     }
     net_free(&l);
+    merging();
+    random_lists();
     return failures == 0 ? 0 : 1;
 }

@@ -40,6 +40,10 @@ type protection struct {
 	Autoblock bool   `json:"autoblock"`
 	Rules     int64  `json:"rules"`
 	MaxRules  int64  `json:"max_rules"`
+	// Entries of the block list, and how many of them the rules cover. Fewer
+	// means that the list was shortened, because the device is too slow for it.
+	Entries   int64  `json:"entries"`
+	Covered   int64  `json:"covered"`
 	CostUs    int64  `json:"cost_us"`
 	MaxCostUs int64  `json:"max_cost_us"`
 	Checked   int64  `json:"checked"`
@@ -112,6 +116,8 @@ func protectionStatus(state, kv map[string]string, uptime int64, boot string) pr
 		Reason:    kv["reason"],
 		Rules:     num(kv, "rules"),
 		MaxRules:  num(kv, "max_rules"),
+		Entries:   num(kv, "entries"),
+		Covered:   num(kv, "covered"),
 		CostUs:    -1,
 		MaxCostUs: num(kv, "max_cost_us"),
 		Checked:   num(kv, "checked"),
