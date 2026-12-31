@@ -20,6 +20,8 @@ if [ -f "${IMPPATH}/app.db" ]; then
             exit 1
         }
     fi
+    # The nginx protection needs a confirmation on the device it runs on.
+    sqlite3 "${PKGVAR}/app.db.restore" "DELETE FROM state WHERE key LIKE 'nginx\_%' ESCAPE '\';" 2>/dev/null || true
     mv -f "${PKGVAR}/app.db.restore" "${PKGVAR}/app.db"
     rm -f "${PKGVAR}/app.db-wal" "${PKGVAR}/app.db-shm"
     chown AutoBan: "${PKGVAR}/app.db" 2>/dev/null || true

@@ -8,4 +8,6 @@ fi
 for p in /proc/[0-9]*; do
     grep -q 'autoban-scheduler\.sh' "$p/cmdline" 2>/dev/null && kill "${p#/proc/}" 2>/dev/null
 done
+# Ends the guard and removes the nginx rules, also if the package was not running.
+"$(dirname "$0")/start-stop-status" stop
 exit 0

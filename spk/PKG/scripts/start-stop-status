@@ -13,6 +13,41 @@ running() {
     kill -0 "$(cat "$PID")" 2>/dev/null
 }
 
+helper() {
+    case "$(uname -m)" in
+        x86_64) h=ab-helper-x86_64 ;;
+        i686|i386) h=ab-helper-i686 ;;
+        aarch64|arm64) h=ab-helper-aarch64 ;;
+        armv7*|armv6l) h=ab-helper-armv7 ;;
+        *) h=ab-helper-x86_64 ;;
+    esac
+    "$TARGET/bin/helper/$h" "$@"
+}
+
+shutting_down() {
+    if [ "$DSM" -lt 7 ]; then
+        case "$(/usr/sbin/runlevel 2>/dev/null)" in *" 0"|*" 6") return 0 ;; esac
+        return 1
+    fi
+    [ "$(/usr/bin/systemctl is-system-running 2>/dev/null)" = stopping ]
+}
+
+# Ends the guard and takes the nginx rules away. Must come after the scheduler
+# got its signal, because the scheduler starts the guard again.
+stop_guard() {
+    for p in /proc/[0-9]*; do
+        grep -q 'autoban-guard\.sh' "$p/cmdline" 2>/dev/null && kill "${p#/proc/}" 2>/dev/null
+    done
+    rm -f "$PKG_VAR/guard.pid" "$PKG_VAR/guard.reload"
+    # On shutdown the rules in /run vanish anyway, and nginx must not be started again.
+    shutting_down && return 0
+    if [ -e /usr/local/etc/nginx/conf.d/http.autoban.conf ] || [ -e /usr/local/etc/nginx/conf.d/dsm.autoban.conf ] \
+        || [ -e /run/autoban.stuck ]; then
+        helper nginx-remove 2>> "$PKG_VAR/log/guard.log" >/dev/null
+    fi
+    return 0
+}
+
 # Kill every autoban-scheduler.sh process except the one whose PID is in $1.
 # Catches orphans that are no longer in scheduler.pid.
 kill_strays() {
@@ -31,14 +66,7 @@ case "$1" in
         # DSM 6: /var/packages/AutoBan is root-owned, so the setuid helper adds the
         # var -> etc link that ab-api and ab-helper expect. DSM 7 has a real var.
         if [ "$DSM" -lt 7 ] && [ ! -e "/var/packages/${SYNOPKG_PKGNAME}/var" ] && [ ! -L "/var/packages/${SYNOPKG_PKGNAME}/var" ]; then
-            case "$(uname -m)" in
-                x86_64) helper=ab-helper-x86_64 ;;
-                i686|i386) helper=ab-helper-i686 ;;
-                aarch64|arm64) helper=ab-helper-aarch64 ;;
-                armv7*|armv6l) helper=ab-helper-armv7 ;;
-                *) helper=ab-helper-x86_64 ;;
-            esac
-            "$TARGET/bin/helper/$helper" ensure-var-link >> "$log" 2>&1 || true
+            helper ensure-var-link >> "$log" 2>&1 || true
         fi
         if running; then
             kill_strays "$(cat "$PID")"
@@ -60,6 +88,7 @@ case "$1" in
         fi
         kill_strays ""
         rm -f "$PID"
+        stop_guard
         exit 0
         ;;
     status)

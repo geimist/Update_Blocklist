@@ -12,6 +12,7 @@ fi
 APP_DB="${PKG_VAR}/app.db"
 SCRIPT="${TARGET}/bin/update_blocklist.sh"
 PIDFILE="${PKG_VAR}/scheduler.pid"
+GUARD="${TARGET}/bin/autoban-guard.sh"
 # Only one scheduler: if the PID file already points to a live one, exit.
 old_pid=$(cat "$PIDFILE" 2>/dev/null || true)
 if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] \
@@ -26,9 +27,22 @@ setting() {
     sqlite3 "$APP_DB" "SELECT value FROM settings WHERE key='$1';"
 }
 
+# Starts the guard of the nginx protection, also again after a crash. The SRM
+# package does not contain it.
+ensure_guard() {
+    local pid
+    [ -x "$GUARD" ] || return 0
+    pid=$(cat "${PKG_VAR}/guard.pid" 2>/dev/null || true)
+    if [ -n "$pid" ] && grep -q 'autoban-guard\.sh' "/proc/${pid}/cmdline" 2>/dev/null; then
+        return 0
+    fi
+    nohup "$GUARD" >> "${PKG_VAR}/log/guard.log" 2>&1 &
+}
+
 sleep_chunked() {
     local left="$1"
     while [ "$left" -gt 0 ]; do
+        [ $((left % 30)) -ne 0 ] || ensure_guard
         if [ -f "${PKG_VAR}/scheduler.reload" ]; then
             rm -f "${PKG_VAR}/scheduler.reload"
             return
@@ -52,6 +66,7 @@ trim_scheduler_log() {
 
 while true; do
     trim_scheduler_log
+    ensure_guard
     enabled=$(setting scheduler_enabled 2>/dev/null || echo 0)
     interval=$(setting interval_minutes 2>/dev/null || echo 30)
     [[ "$interval" =~ ^[0-9]+$ ]] || interval=30

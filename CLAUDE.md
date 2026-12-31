@@ -26,6 +26,10 @@ cc -Wall legacy_selftest.c legacy_task.c -o /tmp/legacy_selftest && /tmp/legacy_
 cc -Wall net_rules_selftest.c net_rules.c -o /tmp/net_rules_selftest && /tmp/net_rules_selftest
 # nginx_guard_test.sh: emergency tests of the nginx verbs, only on a DSM test device (kills nginx)
 
+# Guard of the nginx protection, with a fake helper (runs locally, about 5 s)
+spk/guard_test.sh
+# guard_device_test.sh: the same with the installed package, only on a DSM test device
+
 # Lint the shell scripts
 shellcheck -S warning update_blocklist.sh spk/update_blocklist.sh
 
@@ -80,6 +84,7 @@ UI ─> index.cgi ─> ab-api ────────────────�
 - **`ab-api`** (`spk/cmd/ab-api`, Go without cgo) runs as CGI, so one process per request. Actions are selected with `?action=…`. Authentication is checked through DSM's `login.cgi`. Writes to the system DB go through the helper.
 - **`spk/internal/sysdb`** is not imported by `ab-api`, despite its package comment. Changes to write behaviour belong in the C helper.
 - **`autoban-scheduler.sh`** is an endless loop started by `start-stop-status`. It reads the interval and on/off switch from `app.db`; the DSM Task Scheduler is not involved.
+- **`autoban-guard.sh`** (DSM only, not in the SRM package) runs `ab-helper nginx-check` every minute while the nginx protection is on. The scheduler starts it and restarts it if it dies. Its state is in the table `state` of `app.db` (`nginx_*`). When in doubt it removes the rules: nobody may lose access to the device.
 - **`spk/update_blocklist.sh`** detects package mode from its path or from `AUTOBAN_ROOT`. Flow: backup, download, comparison with the current entries, optional GeoIP filter, then delete/renew/insert in one transaction (`apply-batch`). If the download fails, the existing entries stay unchanged.
 - **UI** (`spk/APP/ui`): `autoban.js` is only the DSM window with an iframe; the actual UI is `index.html` and `app.js`, with no build step.
 

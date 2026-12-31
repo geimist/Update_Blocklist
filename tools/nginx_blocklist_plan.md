@@ -180,10 +180,40 @@ Die UI zeigt den **tatsächlichen** Zustand aus `nginx-status`, nicht die Einste
 
 Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 
-**Für den Wächter zu beachten**
+**So ist der Wächter umgesetzt** (`spk/APP/bin/autoban-guard.sh`)
+
+- Der Zeitplan startet ihn und startet ihn nach einem Absturz innerhalb von etwa 30 s neu.
+- **Nach einem Neustart des NAS wartet er, bis das Gerät 3 Minuten läuft.** So lange ist sicher keine Regel aktiv, der Neustart bleibt also ein verlässlicher Notausgang.
+- Die Bestätigungsfrist zählt nach Betriebszeit und Boot-ID, nicht nach Uhrzeit. Uhr umstellen oder neu starten verlängert sie nicht.
+- Vorübergehende Gründe pausieren nur, etwa `autoblock_off` oder `list_empty`. Andere schalten die Funktion sofort oder nach 3 Fehlversuchen in Folge aus.
+- Lässt sich `app.db` nicht lesen, entfernt er die Regeln. Lässt sich „aus“ nicht speichern, schaltet er bis zum nächsten Start nichts mehr ein.
+- Beim Herunterfahren entfernt das Paket nichts, weil `/run` ohnehin verschwindet. Läuft gerade eine Prüfung, startet der Helper nginx nicht wieder und meldet `shutting_down`. Das pausiert nur und schaltet die Funktion nicht ab.
+- Hyper Backup überträgt den Zustand nicht. Nach einer Wiederherstellung ist der Schutz aus und muss neu bestätigt werden.
+- Neu einschalten (API): `nginx_state=pending`, `nginx_deadline`, `nginx_boot` schreiben und `guard.reload` anlegen.
+- Offen: Die Texte `msg_nginx_off` und `help_nginx_off` fehlen noch in 18 Sprachen (Rückfall auf Englisch).
+
+**Weiter zu beachten**
 
 - `too_slow`, `too_many_rules`, `list_rejected` und `self_test_failed` schalten die Funktion aus. Sonst würde der Probelauf jede Minute wiederholt.
 - Eine Prüfung ohne Änderung braucht auf x86 etwa 0,2 s CPU-Zeit. Für schwache Geräte prüfen, ob sie bei unveränderter Datenbank kürzer ausfallen kann.
+
+### Auswertung in der UI: Zugriffsversuche gesperrter Adressen
+
+Wunsch: Der Nutzer sieht, wie viele Versuche von gesperrten Adressen kamen, auch **ohne** eingeschalteten Schutz. **Vorschlag, noch nicht entschieden:**
+
+| Quelle | Schutz aus | Schutz an | Zählt |
+|---|---|---|---|
+| Passiver Zähler (wie `tools/measure_blocked_hits.sh`) | ja | ja | neue TCP-Verbindungen, nach Port |
+| nginx-Log, „access forbidden by rule“ | nein | ja | abgewiesene Anfragen |
+
+- **Messung auf einem echten NAS (30./31.12.2026, 1,0 Tage):** 41.217 Versuche, davon 2.394 (5,8 %) von 661 gesperrten Adressen. Davon 1.578 (66 %) auf Port 80 und 443, der Rest vor allem auf Mail-Ports. Ein Diagramm pro Tag hat damit genug Inhalt.
+- Grundlage der Anzeige ist der passive Zähler, weil er in beiden Fällen gleich zählt. Nur so ist vorher und nachher vergleichbar. Das nginx-Log zählt Anfragen, nicht Verbindungen, und dient höchstens als Gegenprobe.
+- Diagramm pro Tag mit zwei Teilen: **Ports von Webseiten und Reverse Proxy** und **übrige Ports**. Der erste Teil ist ohne Schutz als „nicht durch die Sperrliste geschützt“ gekennzeichnet, mit Schutz als „abgewiesen“.
+- DSM teilt sich 80 und 443 mit den Webseiten. Bei übrigen Ports ist nicht erkennbar, ob ein Dienst dahinter liegt oder DSM abgewiesen hat. Die Texte sprechen deshalb von „Versuchen“, nicht von „abgewehrten Angriffen“.
+- Umsetzung im Helper statt mit `tcpdump`: Der Kernel filtert auf neue Verbindungen, der Abgleich läuft im Speicher gegen dieselbe Liste wie die Regeln. Gespeichert werden nur Summen pro Stunde und Portgruppe, **keine IP-Adressen**.
+- Braucht einen dauerhaft laufenden Prozess mit Root-Rechten. Deshalb eigener Schalter, und vorher Last auf einem schwachen Gerät messen.
+- Nicht sichtbar: die echte Adresse hinter QuickConnect-Relay oder einem vorgeschalteten Proxy.
+- Beim nginx-Log zu beachten: Auf DSM 7 stehen die meisten Abweisungen doppelt in `error.log`, aber nicht alle, und der Paketbenutzer darf die Datei nicht lesen.
 
 ## Änderungen im Code
 
@@ -193,7 +223,7 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 | `spk/cmd/ab-api/` | Aktion zum Einschalten, Bestätigen, Ausschalten und Abfragen. Auf SRM abgelehnt. Nicht über `settingKeys`, sonst ließe sich die Bestätigung umgehen |
 | `app.db` | Zustand, Frist und Grund in der Tabelle `state`. `schema.sql` und die Kopie in `init_app_db()` |
 | `spk/APP/bin/` | neuer Wächter |
-| `spk/update_blocklist.sh` | nach erfolgreichem Import neue Regeln anstoßen, Benachrichtigung |
+| `spk/update_blocklist.sh` | keine Änderung: Der Wächter bemerkt neue Einträge selbst und verschickt die Benachrichtigung |
 | `spk/PKG/scripts/` | Start: Wächter starten. Stopp und `preuninst`: Wächter beenden, `nginx-remove`. Das deckt auch Upgrades ab |
 | `spk/PKG_SRM/` | keine Änderung, die UI blendet die Funktion aus |
 | UI und Texte | neuer Abschnitt, `lang_*.json` und `texts/*/strings` in 20 Sprachen |
@@ -208,7 +238,7 @@ Das eigenständige `update_blocklist.sh` im Hauptordner bekommt die Funktion nic
 3. **Wächter und Paketskripte**, danach die Notfalltests noch einmal
 4. **API und UI** mit Bestätigung und Statusanzeige
 5. **Texte, Doku, Beta**
-6. **Statistik** der abgewiesenen Zugriffe als eigene Ausbaustufe
+6. **Auswertung** der Zugriffsversuche gesperrter Adressen (siehe oben)
 
 Weiter zu Schritt 3 geht es erst, wenn alle Notfalltests für den Helper bestanden sind.
 
@@ -253,7 +283,11 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 
 - **DSM 7.4.1 und DSM 6.2.4:** jeweils 26 von 26 bestanden.
 - **Neustart mit beschädigter Liste (Nr. 6):** auf beiden bestanden, auf DSM 6 noch mit dem Helper vor der Reload-Prüfung. Am Startvorgang ist der Helper nicht beteiligt.
-- Offen: die übrigen Tests mit echtem Neustart. Sie brauchen den Wächter.
+- **Wächter und Paketskripte, DSM 6.2.4 und 7.4.1:** `spk/guard_device_test.sh` mit dem installierten Paket jeweils 14 von 14 bestanden (Nr. 3, 4, 9, 11, Stoppen und `preuninst` aus Nr. 12).
+- **Update bei aktivem Schutz (Nr. 12):** auf beiden bestanden, Regeln nach wenigen Sekunden von selbst wieder aktiv.
+- **Echte Deinstallation bei aktivem Schutz (Nr. 12):** auf DSM 7.4.1 bestanden, auf DSM 6 nur `preuninst`.
+- **Neustarts, beide:** mit aktivem Schutz (Webseiten sofort frei, Regeln nach knapp 4 Minuten zurück), während der Bestätigungsfrist (Nr. 8, Funktion aus) und mitten in einer Prüfung bestanden.
+- Offen: Reset (Nr. 5), Nr. 13, 14 und 18.
 
 ## Notausgang für Nutzer
 

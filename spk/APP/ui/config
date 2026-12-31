@@ -17,6 +17,7 @@
                 "app:app_desc",
                 "app:import_failed",
                 "app:import_recovered",
+                "app:nginx_off",
                 "app:help_import_failed",
                 "app:help_import_recovered"
             ],

@@ -100,6 +100,8 @@ mkdir -p "$app"
 cp -R "$root/APP/." "$app/"
 # SRM runs on ARM only. Drop the x86 builds of ab-api that build_binaries.sh leaves behind.
 rm -f "$app/bin/ui-bin/ab-api-i686" "$app/bin/ui-bin/ab-api-x86_64"
+# SRM has no nginx, so nothing to guard there.
+rm -f "$app/bin/autoban-guard.sh"
 for b in bash-armv7-hf-static bash-aarch64-static; do
     if [ ! -f "$root/$pkg_dir/bash/$b" ]; then
         echo "$pkg_dir/bash/$b fehlt" >&2

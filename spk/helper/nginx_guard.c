@@ -943,6 +943,34 @@ static int unlink_all(void)
     return any;
 }
 
+/* DSM stops nginx itself then, and it must not be started again. */
+static int shutting_down(void)
+{
+    static const char *systemctl[] = {"/usr/bin/systemctl", "/bin/systemctl", NULL};
+    static const char *runlevel[] = {"/usr/sbin/runlevel", "/sbin/runlevel", NULL};
+    const char *bin = first_exec(systemctl);
+    char *argv[] = {(char *)bin, "is-system-running", NULL};
+    char line[64] = "";
+    int down = 0;
+    FILE *out = tmpfile();
+    if (out == NULL)
+        return 0;
+    if (bin == NULL) {
+        argv[0] = (char *)first_exec(runlevel);
+        argv[1] = NULL;
+    }
+    if (argv[0] != NULL) {
+        wait_for(spawn(argv, fileno(out)), 10);
+        rewind(out);
+        if (fgets(line, sizeof line, out) != NULL) {
+            char *level = strrchr(line, ' '); /* "1 6": the level before and now */
+            down = bin != NULL ? strncmp(line, "stopping", 8) == 0 : level != NULL && (level[1] == '0' || level[1] == '6');
+        }
+    }
+    fclose(out);
+    return down;
+}
+
 /* Makes nginx forget rules whose files were just removed. */
 static void forget_rules(void)
 {
@@ -951,6 +979,10 @@ static void forget_rules(void)
     /* set first, so that an abort is noticed by the next run */
     put_file(STUCK_FILE ".tmp", STUCK_FILE, "");
     if (nginx_gone()) {
+        if (shutting_down()) {
+            note("the system is shutting down, nginx stays off");
+            return;
+        }
         note("nginx was not running, starting it");
         done = service("start") == 0;
     } else if (!config_ok(main_conf, 1)) {
@@ -975,7 +1007,8 @@ static int off(const char *reason)
 {
     if (unlink_all() || exists(STUCK_FILE))
         forget_rules();
-    return report_off(reason);
+    /* Without nginx every test fails. That says nothing about the rules. */
+    return report_off(shutting_down() ? "shutting_down" : reason);
 }
 
 struct live {
