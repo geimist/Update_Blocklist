@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "net_rules.h"
 
@@ -39,6 +40,13 @@ struct hit_index {
 void hit_index_build(struct hit_index *x, const struct net_list *l);
 /* 1 if a network covers the address and has not expired at "now". */
 int hit_index_match(const struct hit_index *x, const struct net *a, long long now);
+
+/*
+ * Takes the ports of the DSM interface out of "web", conf is the main nginx config.
+ * With an own domain for DSM the interface also answers on 80 and 443, but it shares
+ * them with the websites. So only ports where it is the default server count.
+ */
+void hit_dsm_ports(FILE *conf, unsigned char web[65536]);
 
 enum hit_group { HIT_WEB_OPEN, HIT_WEB_DENIED, HIT_OTHER, HIT_GROUPS };
 

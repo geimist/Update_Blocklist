@@ -22,6 +22,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "hit_core.h"
 #include "net_rules.h"
 #include "nginx_guard.h"
 
@@ -1187,7 +1188,7 @@ void nginx_guard_web_ports(unsigned char web[65536])
     static const char *tables[] = {"/proc/net/tcp", "/proc/net/tcp6"};
     static unsigned long inode[4096];
     char line[512];
-    int ports[64], count = 0, i;
+    int i;
     size_t n = 0, k;
     pid_t pid = nginx_pid();
     FILE *f;
@@ -1212,22 +1213,11 @@ void nginx_guard_web_ports(unsigned char web[65536])
         }
         fclose(f);
     }
-    /* The DSM interface answers on every port of a server that includes dsm.*.conf. */
     find_main_conf();
     f = fopen(main_conf, "r");
     if (f == NULL)
         return;
-    while (fgets(line, sizeof line, f) != NULL) {
-        const char *p = line + strspn(line, " \t");
-        int v;
-        if (strncmp(p, "server {", 8) == 0)
-            count = 0;
-        else if (sscanf(p, "listen %d", &v) == 1 && v > 0 && v < 65536 && count < 64)
-            ports[count++] = v;
-        else if (strncmp(p, "include conf.d/dsm.*.conf;", 26) == 0)
-            for (i = 0; i < count; i++)
-                web[ports[i]] = 0;
-    }
+    hit_dsm_ports(f, web);
     fclose(f);
 }
 

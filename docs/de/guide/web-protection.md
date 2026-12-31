@@ -70,8 +70,8 @@ AutoBan kann zählen, wie oft gesperrte Adressen versuchen, sich mit deinem NAS 
 ![Diagramm der Zugriffsversuche](/img/hits-de.png)
 
 - **Webseiten, abgewiesen:** Der Schutz hat den Zugriff verhindert.
-- **Webseiten, ohne Schutz:** Der Schutz war aus, oder die Adresse gehörte zum gekürzten Teil.
-- **Übrige Ports:** alles andere, etwa DSM, SSH oder Mail, auch wenn dort kein Dienst läuft. Ob DSM den Zugriff abgewiesen hat, kann AutoBan nicht erkennen.
+- **Webseiten, ohne Schutz:** Für die Adresse galt gerade keine Regel. Entweder war der Schutz aus, das NAS wurde erst vor wenigen Minuten neu gestartet, die Adresse ist neu auf der Liste (bis zu 15 Minuten), oder sie gehörte zum gekürzten Teil. Mit aktivem Schutz sollte dieser Wert klein bleiben.
+- **Übrige Ports:** alles andere, auch wenn dort kein Dienst läuft. Die Dienste von DSM, etwa Anmeldung, SSH oder SMB, weisen gesperrte Adressen selbst ab. Nicht geschützt sind Container und die meisten Pakete anderer Anbieter, wenn sie einen eigenen Port öffnen. Der Zähler trennt das nicht. [Wo die Blockliste wirkt](/de/security#coverage) Öffnest du DSM über eine eigene Domain auf Port 80 oder 443, zählt das zu den Webseiten, weil sich beide den Port teilen.
 
 Gezählt wird jede neue Verbindung, nicht jede Seite. AutoBan speichert nur Summen pro Stunde und keine IP-Adressen. Zugriffe über das QuickConnect-Relay oder einen vorgeschalteten Proxy fehlen.
 

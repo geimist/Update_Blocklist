@@ -70,8 +70,8 @@ AutoBan can count how often blocked addresses try to connect to your NAS. This w
 ![Chart of the connection attempts](/img/hits-en.png)
 
 - **Websites, rejected:** The protection prevented the access.
-- **Websites, unprotected:** The protection was off, or the address was among those left out.
-- **Other ports:** everything else, such as DSM, SSH or mail, even if no service is running there. AutoBan cannot tell whether DSM rejected the access.
+- **Websites, unprotected:** No rule applied to the address at that moment. Either the protection was off, the NAS had been restarted only a few minutes before, the address is new on the list (up to 15 minutes), or it was among those left out. With the protection on, this number should stay small.
+- **Other ports:** everything else, even if no service is running there. The services of DSM, such as sign-in, SSH or SMB, reject blocked addresses themselves. Containers and most third-party packages are not protected if they open their own port. The counter does not tell these apart. [Where the block list applies](/security#coverage) If you open DSM through its own domain on port 80 or 443, that access counts as websites, because they share the port.
 
 AutoBan counts every new connection, not every page. It only stores totals per hour and no IP addresses. Access through the QuickConnect relay or an upstream proxy is missing.
 

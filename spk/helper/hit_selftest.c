@@ -116,6 +116,25 @@ int main(void)
     }
     net_free(&l);
 
+    /* ports of the DSM interface, with an own domain for DSM on 80 and 443 */
+    {
+        static unsigned char web[65536];
+        FILE *f = tmpfile();
+        if (f == NULL)
+            abort();
+        fputs("    server {\n        listen 5000 default_server;\n        listen [::]:5000 default_server;\n"
+              "        include /usr/syno/share/nginx/conf.d/dsm.*.conf;\n        include conf.d/dsm.*.conf;\n    }\n"
+              "    server {\n        listen 80;\n        server_name nas.example.com;\n        include conf.d/dsm.*.conf;\n    }\n"
+              "    server {\n        listen 5001 default_server ssl http2 reuseport;\n        include conf.d/dsm.*.conf;\n    }\n"
+              "    server {\n        listen 443 ssl http2;\n        server_name nas.example.com;\n        include conf.d/dsm.*.conf;\n    }\n"
+              "    server {\n        listen 80 default_server;\n        listen 8443 default_server ssl;\n        include conf.d/www.*.conf;\n    }\n", f);
+        rewind(f);
+        web[80] = web[443] = web[5000] = web[5001] = web[8443] = 1;
+        hit_dsm_ports(f, web);
+        fclose(f);
+        CHECK(web[80] && web[443] && web[8443] && !web[5000] && !web[5001]);
+    }
+
     /* live file */
     CHECK(hit_live_format(&a, text, sizeof text) > 0 && hit_live_parse(text, &b) == 0);
     CHECK(b.hour == a.hour && b.n[0] == 1 && b.n[1] == 22 && b.n[2] == 333);

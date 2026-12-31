@@ -121,3 +121,20 @@ int hit_live_parse(const char *text, struct hit_sums *s)
         }
     return 0;
 }
+
+void hit_dsm_ports(FILE *conf, unsigned char web[65536])
+{
+    char line[512];
+    int ports[64], count = 0, i, v;
+    while (fgets(line, sizeof line, conf) != NULL) {
+        const char *p = line + strspn(line, " \t");
+        if (strncmp(p, "server {", 8) == 0)
+            count = 0;
+        else if (sscanf(p, "listen %d", &v) == 1 && v > 0 && v < 65536 && count < 64
+                 && strstr(p, "default_server") != NULL)
+            ports[count++] = v;
+        else if (strncmp(p, "include conf.d/dsm.*.conf;", 26) == 0)
+            for (i = 0; i < count; i++)
+                web[ports[i]] = 0;
+    }
+}
