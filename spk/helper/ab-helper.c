@@ -209,9 +209,23 @@ static int has_type_meta(void)
     return known;
 }
 
+/*
+ * The helper is also setgid, so files it creates get the package group. The
+ * system database belongs to DSM: give it back to root if that has happened.
+ */
+static void release_db_group(const char *path)
+{
+    struct stat st;
+    if (geteuid() != 0 || caller_gid == 0 || stat(path, &st) != 0 || st.st_gid != caller_gid)
+        return;
+    if (chown(path, 0, 0) != 0)
+        die_errno("chown");
+}
+
 static void cmd_ensure(void)
 {
     sql_or_die(schema_sql);
+    release_db_group(db_path);
 }
 
 static void cmd_count(void)
@@ -840,6 +854,8 @@ static void cmd_restore(const char *slot)
     char tmp[PATH_MAX];
     char side[PATH_MAX];
     struct stat st;
+    struct stat old;
+    int have_old;
     if (!known_slot(slot))
         die("unknown backup slot");
     if (snprintf(src, sizeof src, "%s/%s.db", backup_dir, slot) >= (int)sizeof src)
@@ -850,6 +866,15 @@ static void cmd_restore(const char *slot)
         die("path too long");
     if (copy_file(src, tmp, 0, 1) != 0)
         die("restore copy failed");
+    /* keep owner and permissions of the database that is being replaced */
+    have_old = stat(db_path, &old) == 0;
+    if (have_old && (chown(tmp, old.st_uid, old.st_gid) != 0 || chmod(tmp, old.st_mode & 0777) != 0)) {
+        int err = errno;
+        unlink(tmp);
+        errno = err;
+        die_errno("restore permissions");
+    }
+    release_db_group(tmp);
     if (rename(tmp, db_path) != 0)
         die_errno("restore");
     snprintf(side, sizeof side, "%s-wal", db_path);
