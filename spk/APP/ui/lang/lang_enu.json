@@ -24,6 +24,7 @@
   "lang_chart_total": "Total entries",
   "lang_chart_added": "Added",
   "lang_chart_online": "Count in list",
+  "lang_chart_table": "Daily values as a table",
   "lang_section_log": "Log",
   "lang_section_help": "Help",
   "lang_buttonsupport": "Download support data",
@@ -120,7 +121,7 @@
   "lang_works_state_no": "not working",
   "lang_works_unset": "not yet",
   "lang_section_protect": "Protection for Web Station and the reverse proxy",
-  "lang_protect_lead": "DSM does not apply its IP block list to Web Station and the reverse proxy. AutoBan can do that: blocked addresses only get an error page there. DSM always stays reachable through the DSM port.",
+  "lang_protect_lead": "DSM does not apply its IP block list to Web Station and the reverse proxy (e.g. for Docker containers). AutoBan can do that: blocked addresses only get an error page there. DSM always stays reachable through the DSM port.",
   "lang_protect_on": "Turn on",
   "lang_protect_confirm": "Everything works",
   "lang_protect_off": "Turn off",
@@ -136,7 +137,7 @@
   "lang_protect_detail_wait": "AutoBan is testing the rules. This usually takes only a few seconds.",
   "lang_protect_detail_confirm": "Open your websites now and check that they work as usual. Without a confirmation AutoBan turns the protection off again in {time} minutes.",
   "lang_protect_detail_active": "Last checked: {time}",
-  "lang_protect_detail_starting": "After a restart AutoBan only applies the rules again once DSM has been reachable for 5 minutes.",
+  "lang_protect_detail_starting": "After a restart AutoBan only applies the rules again once DSM has been reachable for 5 minutes. This gives you time to turn the protection off in an emergency.",
   "lang_protect_detail_paused": "The protection then starts again by itself.",
   "lang_protect_detail_stuck": "AutoBan has removed the rules, but nginx has not taken that over yet. AutoBan keeps trying. If it stays like this, restart the NAS.",
   "lang_protect_usage": "{rules} rules, {cost} ms of extra time per request. That is {percent} % of the limit (at most {max_cost} ms and {max_rules} rules).",
@@ -161,7 +162,8 @@
   "lang_protect_more_steps": "After turning it on you have 5 minutes to check your websites and confirm the protection. Otherwise AutoBan turns it off again.",
   "lang_protect_more_allowed": "Local networks and the DSM allow list are always allowed. If you unblock an address in DSM, this applies here after about a minute. New blocks follow after about 15 minutes at the latest.",
   "lang_protect_more_limit": "Every rule costs a little computing time per request. So the possible number of rules depends on the device. AutoBan measures this and turns the protection off when the limit is exceeded.",
+  "lang_protect_more_scope": "The rules only apply to access through Web Station and the reverse proxy. If you open a Docker container directly through its own port, they have no effect there.",
   "lang_protect_more_gaps": "Access control profiles take precedence: if you have assigned such a profile to a reverse proxy entry in DSM, only its rules apply there. The block list then has no effect on this entry.",
   "lang_protect_more_proxy": "If you open DSM through a reverse proxy entry, for example https://nas.example.com, the block list also applies there. If your own address is on it, you can only reach DSM directly through the DSM port, for example from the local network or through a VPN.",
-  "lang_protect_more_rescue": "If you cannot reach your websites: open DSM through the DSM port and turn the protection off here. If that does not work, restart the NAS. AutoBan only applies the rules again once DSM has been reachable for 5 minutes. During this time every way works without the rules."
+  "lang_protect_more_rescue": "If you cannot reach your websites: open DSM through the DSM port and turn the protection off here. If that does not work, restart the NAS. AutoBan only applies the rules again once DSM has been reachable for 5 minutes. During this time every way works without the rules, and you can turn the protection off here."
 }

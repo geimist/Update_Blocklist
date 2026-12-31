@@ -38,6 +38,7 @@ function applyI18n() {
   });
   document.title = t("lang_app_title");
   fillWorksAsk(telemetryInfo);
+  renderChartSpans();
   fillTelemetryHelp(telemetryInfo);
 }
 
@@ -464,18 +465,35 @@ function renderBackups(slots) {
   if ([...list.options].some((opt) => opt.value === previous)) list.value = previous;
 }
 
+/* Daily history: one panel per scale, all panels share the time axis and the crosshair. */
 const CHART_SPANS = [7, 30, 90, 365, 0];
+const CHART_PANELS = [
+  { height: 150, series: [
+    { key: "total", type: "area", label: "lang_chart_total" },
+    { key: "online", type: "line", label: "lang_chart_online" },
+  ] },
+  { height: 76, series: [{ key: "added", type: "bar", label: "lang_chart_added" }] },
+];
+const DAY_MS = 86400000;
 
-function chartSpan() {
-  const index = Number(document.getElementById("chart-span").value);
-  const span = CHART_SPANS[index];
-  return span === undefined ? 30 : span;
-}
+let chartSpan = 30;
+let chartPoints = [];
+let chartWidth = 0;
+let chartRequest = 0;
 
-function setChartLabel(span) {
-  document.getElementById("chart-span-label").textContent = span
-    ? `${span} ${t("lang_chart_days")}`
-    : t("lang_chart_all");
+function renderChartSpans() {
+  document.getElementById("chart-span").replaceChildren(...CHART_SPANS.map((span) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = span ? `${span} ${t("lang_chart_days")}` : t("lang_chart_all");
+    btn.setAttribute("aria-pressed", String(span === chartSpan));
+    btn.addEventListener("click", () => {
+      chartSpan = span;
+      for (const other of btn.parentNode.children) other.setAttribute("aria-pressed", String(other === btn));
+      loadChart();
+    });
+    return btn;
+  }));
 }
 
 let latestRuns = [];
@@ -507,136 +525,226 @@ function svgEl(name, attrs) {
   return el;
 }
 
-let chartPoints = [];
-let chartWidth = 0;
+function htmlEl(name, className, text) {
+  const el = document.createElement(name);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
 
-function drawChart(points) {
-  chartPoints = points || [];
-  const host = document.getElementById("chart");
-  host.replaceChildren();
-  if (!points || !points.length) {
-    const p = document.createElement("p");
-    p.className = "empty";
-    p.textContent = t("lang_chart_empty");
-    host.append(p);
+/* Days are calendar dates, so count and format them in UTC. */
+function dayMs(day) {
+  return Date.parse(day + "T00:00:00Z");
+}
+
+function fmtDay(ms, options) {
+  return new Date(ms).toLocaleDateString(undefined, { timeZone: "UTC", ...options });
+}
+
+/* Round tick values: 0 and two to four steps of 1, 2, 2.5 or 5 times a power of ten. */
+function chartTicks(max, count) {
+  const raw = Math.max(max, 1) / count;
+  const base = 10 ** Math.floor(Math.log10(raw));
+  let step = [1, 2, 2.5, 5, 10].find((f) => f * base >= raw) * base;
+  step = Math.max(1, Math.ceil(step));
+  const ticks = [0];
+  while (ticks[ticks.length - 1] < max || ticks.length < 2) ticks.push(ticks.length * step);
+  return ticks;
+}
+
+function fmtTick(value, top) {
+  return value.toLocaleString(undefined, top >= 10000 ? { notation: "compact" } : {});
+}
+
+/* A column with a rounded top that stands on the baseline. */
+function barPath(x, y, w, bottom) {
+  const r = Math.min(4, w / 2, bottom - y);
+  return `M${x},${bottom}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${bottom}Z`;
+}
+
+function drawSeries(svg, item, points, xAt, yAt, bottom, band) {
+  const cls = "c-" + item.key;
+  if (item.type === "bar") {
+    const w = Math.max(1, Math.min(24, band - 2, band * 0.7));
+    for (const point of points) {
+      if (!point[item.key]) continue;
+      const y = Math.min(yAt(point[item.key]), bottom - 1);
+      svg.append(svgEl("path", { d: barPath(xAt(point) - w / 2, y, w, bottom), class: cls + " bar" }));
+    }
     return;
   }
-  const w = Math.max(Math.round(host.clientWidth) || 640, 320);
-  chartWidth = w;
-  const h = 240;
-  const left = 52;
-  const right = 12;
-  const top = 16;
-  const bottom = 46;
-  const plotW = w - left - right;
-  const plotH = h - top - bottom;
-  let max = 1;
-  for (const point of points) {
-    max = Math.max(max, point.total || 0, point.online || 0, point.added || 0);
-  }
-  const xAt = (i) => left + (points.length === 1 ? plotW / 2 : (plotW * i) / (points.length - 1));
-  const yAt = (v) => top + plotH - (plotH * v) / max;
-  const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img" });
-  svg.append(svgEl("line", { x1: left, y1: top, x2: left, y2: top + plotH, stroke: "#d5deea" }));
-  svg.append(svgEl("line", { x1: left, y1: top + plotH, x2: left + plotW, y2: top + plotH, stroke: "#d5deea" }));
-  for (const frac of [0, 0.5, 1]) {
-    const value = Math.round(max * frac);
-    const y = yAt(value);
-    svg.append(svgEl("line", { x1: left, y1: y, x2: left + plotW, y2: y, stroke: "#eef2f7" }));
-    const label = svgEl("text", { x: left - 6, y: y + 4, "text-anchor": "end", fill: "#5c6b80", "font-size": "11" });
-    label.textContent = value.toLocaleString();
-    svg.append(label);
-  }
-  const series = [
-    { key: "total", color: "#154889", name: t("lang_chart_total") },
-    { key: "online", color: "#0f766e", name: t("lang_chart_online") },
-    { key: "added", color: "#d97706", name: t("lang_chart_added") },
-  ];
-  for (const item of series) {
-    const coords = points.map((point, i) => `${xAt(i)},${yAt(point[item.key] || 0)}`).join(" ");
-    svg.append(svgEl("polyline", { points: coords, fill: "none", stroke: item.color, "stroke-width": "2" }));
-    if (points.length > 120) continue;
-    const radius = points.length === 1 ? 6 : 3;
-    points.forEach((point, i) => {
-      svg.append(svgEl("circle", { cx: xAt(i), cy: yAt(point[item.key] || 0), r: radius, fill: item.color }));
-    });
-  }
-  const step = Math.max(1, Math.ceil(points.length / 6));
-  const showYear = points[0].day.slice(0, 4) !== points[points.length - 1].day.slice(0, 4);
+  // Days without a run are missing. Only a faint line bridges them.
+  const parts = [];
   points.forEach((point, i) => {
-    if (i % step !== 0 && i !== points.length - 1) return;
-    const label = svgEl("text", { x: xAt(i), y: top + plotH + 16, "text-anchor": "middle", fill: "#5c6b80", "font-size": "11" });
-    label.textContent = showYear ? point.day.slice(2) : point.day.slice(5);
-    svg.append(label);
+    if (i && point.ms - points[i - 1].ms === DAY_MS) parts[parts.length - 1].push(point);
+    else parts.push([point]);
   });
-  series.forEach((item, i) => {
-    const x = left + i * 150;
-    const y = h - 12;
-    svg.append(svgEl("line", { x1: x, y1: y - 4, x2: x + 16, y2: y - 4, stroke: item.color, "stroke-width": "3" }));
-    const label = svgEl("text", { x: x + 20, y: y, fill: "#142033", "font-size": "12" });
-    label.textContent = item.name;
-    svg.append(label);
-  });
-  const tip = document.createElement("div");
-  tip.className = "chart-tip";
-  tip.hidden = true;
-  host.append(svg, tip);
-  const nearest = (x) => {
-    let best = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < points.length; i++) {
-      const dist = Math.abs(xAt(i) - x);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = i;
+  const coords = (list) => list.map((point) => `${xAt(point)},${yAt(point[item.key])}`).join(" ");
+  parts.forEach((part, i) => {
+    if (i) {
+      const before = parts[i - 1];
+      svg.append(svgEl("polyline", { points: coords([before[before.length - 1], part[0]]), class: cls + " gap" }));
+    }
+    if (part.length > 1) {
+      if (item.type === "area") {
+        const base = `${xAt(part[part.length - 1])},${bottom} ${xAt(part[0])},${bottom}`;
+        svg.append(svgEl("polygon", { points: `${coords(part)} ${base}`, class: cls + " wash" }));
       }
+      svg.append(svgEl("polyline", { points: coords(part), class: cls + " line" }));
     }
-    return best;
-  };
-  svg.addEventListener("mousemove", (ev) => {
-    const rect = svg.getBoundingClientRect();
-    const x = ((ev.clientX - rect.left) / rect.width) * w;
-    const y = ((ev.clientY - rect.top) / rect.height) * h;
-    if (x < left || x > left + plotW || y < top || y > top + plotH) {
-      tip.hidden = true;
-      return;
+    const last = i === parts.length - 1;
+    if (item.type === "area" && (part.length === 1 || last)) {
+      const point = part[part.length - 1];
+      svg.append(svgEl("circle", { cx: xAt(point), cy: yAt(point[item.key]), r: last ? 5 : 4, class: cls + " dot" }));
     }
-    const point = points[nearest(x)];
-    tip.replaceChildren();
-    const title = document.createElement("strong");
-    title.textContent = point.day;
-    tip.append(title);
-    for (const item of series) {
-      const row = document.createElement("div");
-      const swatch = document.createElement("i");
-      swatch.style.background = item.color;
-      const label = document.createElement("span");
-      label.textContent = `${item.name} ${(point[item.key] || 0).toLocaleString()}`;
-      row.append(swatch, label);
-      tip.append(row);
-    }
-    tip.hidden = false;
-    const hostRect = host.getBoundingClientRect();
-    let leftPx = ev.clientX - hostRect.left + 14;
-    let topPx = ev.clientY - hostRect.top + 14;
-    tip.style.left = "0px";
-    tip.style.top = "0px";
-    if (leftPx + tip.offsetWidth > host.clientWidth) leftPx = ev.clientX - hostRect.left - tip.offsetWidth - 10;
-    if (topPx + tip.offsetHeight > host.clientHeight) topPx = ev.clientY - hostRect.top - tip.offsetHeight - 10;
-    tip.style.left = `${Math.max(4, leftPx)}px`;
-    tip.style.top = `${Math.max(4, topPx)}px`;
-  });
-  svg.addEventListener("mouseleave", () => {
-    tip.hidden = true;
   });
 }
 
+function drawChart(points) {
+  chartPoints = (points || []).map((point) => ({ ...point, ms: dayMs(point.day) }));
+  points = chartPoints;
+  const host = document.getElementById("chart");
+  host.replaceChildren();
+  host.classList.remove("loading");
+  renderChartTable(points);
+  if (!points.length) {
+    host.removeAttribute("tabindex");
+    host.append(htmlEl("p", "empty", t("lang_chart_empty")));
+    return;
+  }
+  host.tabIndex = 0;
+  const w = Math.max(Math.round(host.clientWidth) || 640, 280);
+  chartWidth = w;
+  const first = points[0];
+  const last = points[points.length - 1];
+  const days = Math.round((last.ms - first.ms) / DAY_MS) + 1;
+  const panels = CHART_PANELS.map((panel) => {
+    const max = Math.max(...points.map((point) => Math.max(...panel.series.map((s) => point[s.key] || 0))));
+    return { ...panel, ticks: chartTicks(max, panel.height > 100 ? 4 : 2) };
+  });
+  // The widest axis label sets the same left edge for all panels.
+  const chars = Math.max(...panels.flatMap((p) => p.ticks.map((v) => fmtTick(v, p.ticks[p.ticks.length - 1]).length)));
+  const left = 12 + chars * 6.6;
+  const right = 24;
+  const band = (w - left - right) / days;
+  const xAt = (point) => left + ((point.ms - first.ms) / DAY_MS + 0.5) * band;
+  const crosses = [];
+
+  panels.forEach((panel, index) => {
+    const head = htmlEl("div", "chart-legend");
+    for (const item of panel.series) {
+      const entry = htmlEl("span");
+      entry.append(
+        htmlEl("i", `key c-${item.key} ${item.type}`),
+        htmlEl("span", "", t(item.label)),
+        htmlEl("strong", "", (last[item.key] || 0).toLocaleString()),
+      );
+      head.append(entry);
+    }
+    if (index === 0) head.append(htmlEl("time", "", fmtDay(last.ms, { dateStyle: "medium" })));
+    host.append(head);
+
+    const top = 8;
+    const bottom = top + panel.height;
+    const axis = index === panels.length - 1;
+    const h = bottom + (axis ? 24 : 8);
+    const svg = svgEl("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, "aria-hidden": "true" });
+    const limit = panel.ticks[panel.ticks.length - 1];
+    const yAt = (v) => bottom - (panel.height * (v || 0)) / limit;
+    for (const value of panel.ticks) {
+      const y = Math.round(yAt(value)) + 0.5;
+      svg.append(svgEl("line", { x1: left, y1: y, x2: w - right, y2: y, class: value ? "grid" : "base" }));
+      const label = svgEl("text", { x: left - 8, y: y + 4, "text-anchor": "end" });
+      label.textContent = fmtTick(value, limit);
+      svg.append(label);
+    }
+    const cross = svgEl("line", { y1: top, y2: bottom, class: "cross", visibility: "hidden" });
+    svg.append(cross);
+    crosses.push(cross);
+    // The main series is first in the legend and is drawn on top.
+    for (const item of [...panel.series].reverse()) drawSeries(svg, item, points, xAt, yAt, bottom, band);
+    if (axis) {
+      const step = Math.max(1, Math.ceil(days / Math.max(1, Math.floor((w - left - right) / 80))));
+      const options = days > 400 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" };
+      for (let ms = last.ms; ms >= first.ms; ms -= step * DAY_MS) {
+        const label = svgEl("text", { x: xAt({ ms }), y: bottom + 18, "text-anchor": "middle" });
+        label.textContent = fmtDay(ms, options);
+        svg.append(label);
+      }
+    }
+    host.append(svg);
+  });
+
+  const tip = htmlEl("div", "chart-tip");
+  tip.hidden = true;
+  tip.setAttribute("role", "status");
+  host.append(tip);
+  let current = -1;
+
+  const hide = () => {
+    current = -1;
+    tip.hidden = true;
+    for (const cross of crosses) cross.setAttribute("visibility", "hidden");
+  };
+  const show = (index) => {
+    if (index === current) return;
+    current = index;
+    const point = points[index];
+    const x = xAt(point);
+    for (const cross of crosses) {
+      cross.setAttribute("x1", x);
+      cross.setAttribute("x2", x);
+      cross.setAttribute("visibility", "visible");
+    }
+    tip.replaceChildren(htmlEl("span", "day", fmtDay(point.ms, { weekday: "short", day: "numeric", month: "short", year: "numeric" })));
+    for (const item of CHART_PANELS.flatMap((panel) => panel.series)) {
+      const row = htmlEl("div");
+      row.append(
+        htmlEl("i", `key c-${item.key} line`),
+        htmlEl("strong", "", (point[item.key] || 0).toLocaleString()),
+        htmlEl("span", "", t(item.label)),
+      );
+      tip.append(row);
+    }
+    tip.hidden = false;
+    const fits = x + 14 + tip.offsetWidth <= host.clientWidth;
+    tip.style.left = `${Math.max(0, fits ? x + 14 : x - 14 - tip.offsetWidth)}px`;
+  };
+  host.onpointermove = (ev) => {
+    const x = ev.clientX - host.getBoundingClientRect().left;
+    let best = 0;
+    points.forEach((point, i) => {
+      if (Math.abs(xAt(point) - x) < Math.abs(xAt(points[best]) - x)) best = i;
+    });
+    show(best);
+  };
+  host.onpointerleave = hide;
+  host.onblur = hide;
+  host.onkeydown = (ev) => {
+    if (ev.key === "Escape") return hide();
+    const move = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+    if (!move) return;
+    ev.preventDefault();
+    show(current < 0 ? points.length - 1 : Math.min(points.length - 1, Math.max(0, current + move)));
+  };
+}
+
+function renderChartTable(points) {
+  document.getElementById("chart-table").hidden = !points.length;
+  document.getElementById("chart-days").replaceChildren(...[...points].reverse().map((point) => {
+    const row = htmlEl("tr");
+    row.append(htmlEl("td", "", fmtDay(point.ms, { dateStyle: "medium" })));
+    for (const key of ["total", "online", "added"]) row.append(htmlEl("td", "", (point[key] || 0).toLocaleString()));
+    return row;
+  }));
+}
+
 async function loadChart() {
-  const span = chartSpan();
-  setChartLabel(span);
+  const request = ++chartRequest;
+  document.getElementById("chart").classList.add("loading");
   let points = [];
   try {
-    const url = apiBase ? `${apiBase}?action=history&days=${span}` : `/api/history?days=${span}`;
+    const url = apiBase ? `${apiBase}?action=history&days=${chartSpan}` : `/api/history?days=${chartSpan}`;
     const res = await fetch(url);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || res.statusText);
@@ -644,6 +752,7 @@ async function loadChart() {
   } catch (err) {
     notice(t("lang_error") + ": " + err.message);
   }
+  if (request !== chartRequest) return; // another range was chosen meanwhile
   const today = pointFromRuns(latestRuns);
   if (today && !points.some((point) => point.day === today.day)) points.push(today);
   points.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
@@ -1027,11 +1136,6 @@ document.getElementById("reload").addEventListener("click", async () => {
     btn.classList.remove("spin");
     btn.disabled = false;
   }
-});
-
-document.getElementById("chart-span").addEventListener("input", () => {
-  setChartLabel(chartSpan());
-  loadChart();
 });
 
 {

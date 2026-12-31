@@ -4,7 +4,7 @@
         "items": [
             {
                 "type": "multiselect",
-                "desc": "Legen Sie fest, was beim Deinstallieren mit der Datenbank, den Datenbanksicherungen und den Protokollen von AutoBan geschieht.",
+                "desc": "Lege fest, was beim Deinstallieren mit der Datenbank, den Datenbanksicherungen und den Protokollen von AutoBan geschieht.",
                 "subitems": [
                     {
                         "key": "pkgwizard_delete_data",

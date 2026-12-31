@@ -196,7 +196,7 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 **Weiter zu beachten**
 
 - `too_slow`, `too_many_rules`, `list_rejected` und `self_test_failed` schalten die Funktion aus. Sonst würde der Probelauf jede Minute wiederholt.
-- Eine Prüfung ohne Änderung braucht auf x86 etwa 0,2 s CPU-Zeit. Für schwache Geräte prüfen, ob sie bei unveränderter Datenbank kürzer ausfallen kann.
+- Eine Prüfung ohne Änderung braucht auf x86 etwa 0,2 s CPU-Zeit. Für schwache Geräte prüfen, ob sie bei unveränderter Datenbank kürzer ausfallen kann. **Mit 216.703 Regeln sind es auf der vDSM7 schon etwa 1,3 s CPU-Zeit pro Minute** (Aufwand pro Anfrage 0,72 ms, 72 % der Grenze). Vor der Beta angehen.
 
 **Stand API und UI** (`spk/cmd/ab-api/protection.go`, Abschnitt `#protect` in `spk/APP/ui/`)
 
@@ -223,6 +223,8 @@ Wunsch: Der Nutzer sieht, wie viele Versuche von gesperrten Adressen kamen, auch
 - Braucht einen dauerhaft laufenden Prozess mit Root-Rechten. Deshalb eigener Schalter, und vorher Last auf einem schwachen Gerät messen.
 - Nicht sichtbar: die echte Adresse hinter QuickConnect-Relay oder einem vorgeschalteten Proxy.
 - Beim nginx-Log zu beachten: Auf DSM 7 stehen die meisten Abweisungen doppelt in `error.log`, aber nicht alle, und der Paketbenutzer darf die Datei nicht lesen.
+
+**Verlauf der Läufe überarbeitet** (`drawChart` in `app.js`): je ein Diagramm pro Größenordnung mit gemeinsamer Zeitachse, `CHART_PANELS` beschreibt die Reihen. Der Zähler soll dieselbe Darstellung nutzen. Vor dem Release `runs-de.png` und `runs-en.png` in `docs/public/img` neu aufnehmen.
 
 ## Änderungen im Code
 

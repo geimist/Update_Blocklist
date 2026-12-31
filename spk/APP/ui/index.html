@@ -175,6 +175,7 @@
           <li data-i18n="lang_protect_more_steps"></li>
           <li data-i18n="lang_protect_more_allowed"></li>
           <li data-i18n="lang_protect_more_limit"></li>
+          <li data-i18n="lang_protect_more_scope"></li>
           <li data-i18n="lang_protect_more_gaps"></li>
           <li data-i18n="lang_protect_more_proxy"></li>
           <li data-i18n="lang_protect_more_rescue"></li>
@@ -184,13 +185,26 @@
     <section>
       <h2 data-i18n="lang_section_stats">Läufe</h2>
       <div class="chart-head">
-        <span class="field-label">
-          <span data-i18n="lang_chart_span">Zeitraum</span>
-          <strong id="chart-span-label">30 Tage</strong>
-        </span>
-        <input id="chart-span" type="range" min="0" max="4" step="1" value="1">
+        <span id="chart-span-name" data-i18n="lang_chart_span">Zeitraum</span>
+        <div id="chart-span" class="segments" role="group" aria-labelledby="chart-span-name"></div>
       </div>
-      <div id="chart" class="chart"></div>
+      <div id="chart" class="chart" role="group"></div>
+      <details id="chart-table" class="chart-table" hidden>
+        <summary data-i18n="lang_chart_table">Tageswerte als Tabelle</summary>
+        <div class="table-wrap runs-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="lang_stats_time">Zeit</th>
+                <th data-i18n="lang_chart_total">Gesamteinträge</th>
+                <th data-i18n="lang_chart_online">Anzahl in Liste</th>
+                <th data-i18n="lang_chart_added">Hinzugefügte</th>
+              </tr>
+            </thead>
+            <tbody id="chart-days"></tbody>
+          </table>
+        </div>
+      </details>
       <div class="table-wrap runs-wrap">
         <table>
           <thead>
