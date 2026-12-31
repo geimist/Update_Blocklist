@@ -23,7 +23,8 @@ build_one() {
     zig cc -target "$target" -O2 -static -s -Wall -Wextra -Werror \
         "$@" \
         -o "$out_dir/ab-helper-$name" "$src" "$root/helper/legacy_task.c" \
-        "$root/helper/net_rules.c" "$root/helper/nginx_guard.c"
+        "$root/helper/net_rules.c" "$root/helper/nginx_guard.c" \
+        "$root/helper/hit_core.c" "$root/helper/hit_counter.c"
     chmod 755 "$out_dir/ab-helper-$name"
 }
 

@@ -48,6 +48,19 @@ stop_guard() {
     return 0
 }
 
+# Ends the counter and gives it a moment to store its last sums.
+stop_counter() {
+    for p in /proc/[0-9]*; do
+        grep -q 'autoban-counter\.sh' "$p/cmdline" 2>/dev/null && kill "${p#/proc/}" 2>/dev/null
+    done
+    i=0
+    while [ -e "$PKG_VAR/counter.pid" ] && [ "$i" -lt 5 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+    rm -f "$PKG_VAR/counter.pid"
+}
+
 # Kill every autoban-scheduler.sh process except the one whose PID is in $1.
 # Catches orphans that are no longer in scheduler.pid.
 kill_strays() {
@@ -89,6 +102,7 @@ case "$1" in
         kill_strays ""
         rm -f "$PID"
         stop_guard
+        stop_counter
         exit 0
         ;;
     status)

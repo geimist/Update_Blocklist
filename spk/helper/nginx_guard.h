@@ -16,6 +16,8 @@
 #ifndef AUTOBAN_NGINX_GUARD_H
 #define AUTOBAN_NGINX_GUARD_H
 
+#include "net_rules.h"
+
 #define NGX_ACTIVE 0
 #define NGX_OFF 3
 #define NGX_STUCK 4
@@ -27,5 +29,11 @@ int nginx_guard_remove(void);
 int nginx_guard_status(void);
 /* Prints how the rules treat one address: allowed, blocked or none. Changes nothing. */
 int nginx_guard_lookup(const char *sqlite, const char *db, const char *address);
+
+/* For the hit counter. The lists are sorted. Returns NULL or the reason of a failure. */
+const char *nginx_guard_lists(const char *sqlite, const char *db, struct net_list *allow, struct net_list *deny);
+/* Marks the ports nginx listens on, except those of the DSM interface. Needs root. */
+void nginx_guard_web_ports(unsigned char web[65536]);
+int nginx_guard_active(void);
 
 #endif

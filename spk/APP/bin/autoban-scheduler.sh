@@ -13,6 +13,7 @@ APP_DB="${PKG_VAR}/app.db"
 SCRIPT="${TARGET}/bin/update_blocklist.sh"
 PIDFILE="${PKG_VAR}/scheduler.pid"
 GUARD="${TARGET}/bin/autoban-guard.sh"
+COUNTER="${TARGET}/bin/autoban-counter.sh"
 # Only one scheduler: if the PID file already points to a live one, exit.
 old_pid=$(cat "$PIDFILE" 2>/dev/null || true)
 if [ -n "$old_pid" ] && [ "$old_pid" != "$$" ] \
@@ -39,10 +40,22 @@ ensure_guard() {
     nohup "$GUARD" >> "${PKG_VAR}/log/guard.log" 2>&1 &
 }
 
+# Starts the counter for attempts of blocked addresses if it is turned on.
+ensure_counter() {
+    local pid
+    [ -x "$COUNTER" ] || return 0
+    pid=$(cat "${PKG_VAR}/counter.pid" 2>/dev/null || true)
+    if [ -n "$pid" ] && grep -q 'autoban-counter\.sh' "/proc/${pid}/cmdline" 2>/dev/null; then
+        return 0
+    fi
+    [ "$(sqlite3 "$APP_DB" "SELECT value FROM state WHERE key='hits_state';" 2>/dev/null)" = on ] || return 0
+    nohup "$COUNTER" >/dev/null 2>&1 &
+}
+
 sleep_chunked() {
     local left="$1"
     while [ "$left" -gt 0 ]; do
-        [ $((left % 30)) -ne 0 ] || ensure_guard
+        [ $((left % 30)) -ne 0 ] || { ensure_guard; ensure_counter; }
         if [ -f "${PKG_VAR}/scheduler.reload" ]; then
             rm -f "${PKG_VAR}/scheduler.reload"
             return
@@ -67,6 +80,7 @@ trim_scheduler_log() {
 while true; do
     trim_scheduler_log
     ensure_guard
+    ensure_counter
     enabled=$(setting scheduler_enabled 2>/dev/null || echo 0)
     interval=$(setting interval_minutes 2>/dev/null || echo 30)
     [[ "$interval" =~ ^[0-9]+$ ]] || interval=30

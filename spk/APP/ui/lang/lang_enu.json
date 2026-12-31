@@ -165,5 +165,22 @@
   "lang_protect_more_scope": "The rules only apply to access through Web Station and the reverse proxy. If you open a Docker container directly through its own port, they have no effect there.",
   "lang_protect_more_gaps": "Access control profiles take precedence: if you have assigned such a profile to a reverse proxy entry in DSM, only its rules apply there. The block list then has no effect on this entry.",
   "lang_protect_more_proxy": "If you open DSM through a reverse proxy entry, for example https://nas.example.com, the block list also applies there. If your own address is on it, you can only reach DSM directly through the DSM port, for example from the local network or through a VPN.",
-  "lang_protect_more_rescue": "If you cannot reach your websites: open DSM through the DSM port and turn the protection off here. If that does not work, restart the NAS. AutoBan only applies the rules again once DSM has been reachable for 5 minutes. During this time every way works without the rules, and you can turn the protection off here."
+  "lang_protect_more_rescue": "If you cannot reach your websites: open DSM through the DSM port and turn the protection off here. If that does not work, restart the NAS. AutoBan only applies the rules again once DSM has been reachable for 5 minutes. During this time every way works without the rules, and you can turn the protection off here.",
+  "lang_section_hits": "Connection attempts from blocked addresses",
+  "lang_hits_lead": "AutoBan can count how often addresses on the block list try to connect to your NAS. This also works while the protection for Web Station and the reverse proxy is off.",
+  "lang_hits_status_on": "Active.",
+  "lang_hits_status_starting": "Starting.",
+  "lang_hits_status_off": "Off.",
+  "lang_hits_detail_on": "New connection attempts are being counted.",
+  "lang_hits_detail_starting": "Counting is about to start.",
+  "lang_hits_detail_off": "Nothing is counted.",
+  "lang_hits_denied": "Websites, protection on",
+  "lang_hits_open": "Websites, protection off",
+  "lang_hits_other": "Other ports",
+  "lang_hits_empty": "No connection attempts counted yet.",
+  "lang_hits_more_count": "Every new connection is counted, not every page that is opened. The number does not tell whether an attempt would have been successful.",
+  "lang_hits_more_web": "“Websites” are the ports of Web Station and the reverse proxy (e.g. for Docker containers). While the protection is on, AutoBan rejects these connections.",
+  "lang_hits_more_other": "“Other ports” are for example DSM, mail or SSH, even if no service is running there. AutoBan cannot tell whether DSM has rejected a connection.",
+  "lang_hits_more_hidden": "Connections through QuickConnect or an upstream proxy are missing, because the original address is not visible there.",
+  "lang_hits_more_privacy": "AutoBan only stores sums per hour, no IP addresses. The traffic itself is not changed."
 }

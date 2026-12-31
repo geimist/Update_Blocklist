@@ -207,6 +207,12 @@ CREATE TABLE IF NOT EXISTS run_days (
   added INTEGER NOT NULL,
   count_after INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hits (
+  hour INTEGER PRIMARY KEY,
+  web_open INTEGER NOT NULL,
+  web_denied INTEGER NOT NULL,
+  other INTEGER NOT NULL
+);
 INSERT OR IGNORE INTO settings(key, value) VALUES
   ('interval_minutes','30'),('blocklist_typ','all'),
   ('source_url','https://lists.blocklist.de/lists/all.txt'),('extra_sources','[]'),

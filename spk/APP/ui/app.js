@@ -100,9 +100,9 @@ function bindFieldTips() {
   window.addEventListener("scroll", hideFieldTip, true);
 }
 
-async function api(action, opts) {
+async function api(action, opts, query) {
   let url = apiBase ? `${apiBase}?action=${encodeURIComponent(action)}` : `/api/${action}`;
-  url += (url.includes("?") ? "&" : "?") + "_=" + Date.now();
+  url += (url.includes("?") ? "&" : "?") + "_=" + Date.now() + (query ? "&" + query : "");
   const res = await fetch(url, Object.assign({ cache: "no-store" }, opts));
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -467,33 +467,55 @@ function renderBackups(slots) {
 
 /* Daily history: one panel per scale, all panels share the time axis and the crosshair. */
 const CHART_SPANS = [7, 30, 90, 365, 0];
-const CHART_PANELS = [
-  { height: 150, series: [
-    { key: "total", type: "area", label: "lang_chart_total" },
-    { key: "online", type: "line", label: "lang_chart_online" },
-  ] },
-  { height: 76, series: [{ key: "added", type: "bar", label: "lang_chart_added" }] },
-];
+const HISTORY_CHART = {
+  id: "chart",
+  empty: "lang_chart_empty",
+  panels: [
+    { height: 150, series: [
+      { key: "total", type: "area", label: "lang_chart_total" },
+      { key: "online", type: "line", label: "lang_chart_online" },
+    ] },
+    { height: 76, series: [{ key: "added", type: "bar", label: "lang_chart_added" }] },
+  ],
+};
+/* Attempts add up, so the numbers above the chart are sums of the whole range. */
+const HITS_CHART = {
+  id: "hits-chart",
+  empty: "lang_hits_empty",
+  sum: true,
+  panels: [
+    { height: 150, series: [
+      { key: "web_denied", type: "stack", label: "lang_hits_denied" },
+      { key: "web_open", type: "stack", label: "lang_hits_open" },
+      { key: "other", type: "stack", label: "lang_hits_other" },
+    ] },
+  ],
+};
 const DAY_MS = 86400000;
 
-let chartSpan = 30;
-let chartPoints = [];
-let chartWidth = 0;
+let chartSpan = 30; // both charts always show the same range
 let chartRequest = 0;
+let hitsRequest = 0;
 
 function renderChartSpans() {
-  document.getElementById("chart-span").replaceChildren(...CHART_SPANS.map((span) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = span ? `${span} ${t("lang_chart_days")}` : t("lang_chart_all");
-    btn.setAttribute("aria-pressed", String(span === chartSpan));
-    btn.addEventListener("click", () => {
-      chartSpan = span;
-      for (const other of btn.parentNode.children) other.setAttribute("aria-pressed", String(other === btn));
-      loadChart();
-    });
-    return btn;
-  }));
+  for (const group of document.querySelectorAll(".segments")) {
+    group.setAttribute("aria-label", t("lang_chart_span"));
+    group.replaceChildren(...CHART_SPANS.map((span) => {
+      const btn = htmlEl("button", "", span ? `${span} ${t("lang_chart_days")}` : t("lang_chart_all"));
+      btn.type = "button";
+      btn.dataset.span = span;
+      btn.setAttribute("aria-pressed", String(span === chartSpan));
+      btn.addEventListener("click", () => {
+        chartSpan = span;
+        for (const other of document.querySelectorAll(".segments button")) {
+          other.setAttribute("aria-pressed", String(other.dataset.span === btn.dataset.span));
+        }
+        loadChart();
+        loadHits();
+      });
+      return btn;
+    }));
+  }
 }
 
 let latestRuns = [];
@@ -562,6 +584,25 @@ function barPath(x, y, w, bottom) {
   return `M${x},${bottom}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${bottom}Z`;
 }
 
+/* Columns of several parts with a gap in between. The first series stands on the baseline. */
+function drawStack(svg, series, points, xAt, yAt, bottom, band) {
+  const w = Math.max(1, Math.min(24, band - 2, band * 0.7));
+  for (const point of points) {
+    const x = xAt(point) - w / 2;
+    const parts = series.filter((item) => point[item.key] > 0);
+    let sum = 0;
+    let low = bottom;
+    parts.forEach((item, i) => {
+      sum += point[item.key];
+      const y = Math.min(yAt(sum), low - 1);
+      const cls = `c-${item.key} bar`;
+      if (i === parts.length - 1) svg.append(svgEl("path", { d: barPath(x, y, w, low), class: cls }));
+      else svg.append(svgEl("rect", { x, y, width: w, height: low - y, class: cls }));
+      low = y - (w > 3 ? 2 : 0);
+    });
+  }
+}
+
 function drawSeries(svg, item, points, xAt, yAt, bottom, band) {
   const cls = "c-" + item.key;
   if (item.type === "bar") {
@@ -600,26 +641,31 @@ function drawSeries(svg, item, points, xAt, yAt, bottom, band) {
   });
 }
 
-function drawChart(points) {
-  chartPoints = (points || []).map((point) => ({ ...point, ms: dayMs(point.day) }));
-  points = chartPoints;
-  const host = document.getElementById("chart");
+function drawChart(chart, points) {
+  chart.points = (points || []).map((point) => ({ ...point, ms: dayMs(point.day) }));
+  points = chart.points;
+  const all = chart.panels.flatMap((panel) => panel.series);
+  const host = document.getElementById(chart.id);
   host.replaceChildren();
   host.classList.remove("loading");
-  renderChartTable(points);
+  renderChartTable(chart, all, points);
   if (!points.length) {
     host.removeAttribute("tabindex");
-    host.append(htmlEl("p", "empty", t("lang_chart_empty")));
+    host.append(htmlEl("p", "empty", t(chart.empty)));
     return;
   }
   host.tabIndex = 0;
   const w = Math.max(Math.round(host.clientWidth) || 640, 280);
-  chartWidth = w;
+  chart.width = w;
   const first = points[0];
   const last = points[points.length - 1];
   const days = Math.round((last.ms - first.ms) / DAY_MS) + 1;
-  const panels = CHART_PANELS.map((panel) => {
-    const max = Math.max(...points.map((point) => Math.max(...panel.series.map((s) => point[s.key] || 0))));
+  const panels = chart.panels.map((panel) => {
+    const stacked = panel.series[0].type === "stack";
+    const max = points.reduce((top, point) => {
+      const values = panel.series.map((s) => point[s.key] || 0);
+      return Math.max(top, stacked ? values.reduce((a, b) => a + b, 0) : Math.max(...values));
+    }, 0);
     return { ...panel, ticks: chartTicks(max, panel.height > 100 ? 4 : 2) };
   });
   // The widest axis label sets the same left edge for all panels.
@@ -637,11 +683,14 @@ function drawChart(points) {
       entry.append(
         htmlEl("i", `key c-${item.key} ${item.type}`),
         htmlEl("span", "", t(item.label)),
-        htmlEl("strong", "", (last[item.key] || 0).toLocaleString()),
+        htmlEl("strong", "", (chart.sum ? points.reduce((sum, point) => sum + (point[item.key] || 0), 0) : last[item.key] || 0).toLocaleString()),
       );
       head.append(entry);
     }
-    if (index === 0) head.append(htmlEl("time", "", fmtDay(last.ms, { dateStyle: "medium" })));
+    if (index === 0) {
+      const from = chart.sum && days > 1 ? fmtDay(first.ms, { dateStyle: "medium" }) + " – " : "";
+      head.append(htmlEl("time", "", from + fmtDay(last.ms, { dateStyle: "medium" })));
+    }
     host.append(head);
 
     const top = 8;
@@ -662,7 +711,8 @@ function drawChart(points) {
     svg.append(cross);
     crosses.push(cross);
     // The main series is first in the legend and is drawn on top.
-    for (const item of [...panel.series].reverse()) drawSeries(svg, item, points, xAt, yAt, bottom, band);
+    if (panel.series[0].type === "stack") drawStack(svg, panel.series, points, xAt, yAt, bottom, band);
+    else for (const item of [...panel.series].reverse()) drawSeries(svg, item, points, xAt, yAt, bottom, band);
     if (axis) {
       const step = Math.max(1, Math.ceil(days / Math.max(1, Math.floor((w - left - right) / 80))));
       const options = days > 400 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" };
@@ -697,7 +747,7 @@ function drawChart(points) {
       cross.setAttribute("visibility", "visible");
     }
     tip.replaceChildren(htmlEl("span", "day", fmtDay(point.ms, { weekday: "short", day: "numeric", month: "short", year: "numeric" })));
-    for (const item of CHART_PANELS.flatMap((panel) => panel.series)) {
+    for (const item of all) {
       const row = htmlEl("div");
       row.append(
         htmlEl("i", `key c-${item.key} line`),
@@ -729,12 +779,13 @@ function drawChart(points) {
   };
 }
 
-function renderChartTable(points) {
-  document.getElementById("chart-table").hidden = !points.length;
-  document.getElementById("chart-days").replaceChildren(...[...points].reverse().map((point) => {
+function renderChartTable(chart, series, points) {
+  const table = document.getElementById(chart.id + "-table");
+  table.hidden = !points.length;
+  table.querySelector("tbody").replaceChildren(...[...points].reverse().map((point) => {
     const row = htmlEl("tr");
     row.append(htmlEl("td", "", fmtDay(point.ms, { dateStyle: "medium" })));
-    for (const key of ["total", "online", "added"]) row.append(htmlEl("td", "", (point[key] || 0).toLocaleString()));
+    for (const { key } of series) row.append(htmlEl("td", "", (point[key] || 0).toLocaleString()));
     return row;
   }));
 }
@@ -756,8 +807,66 @@ async function loadChart() {
   const today = pointFromRuns(latestRuns);
   if (today && !points.some((point) => point.day === today.day)) points.push(today);
   points.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-  drawChart(points);
+  drawChart(HISTORY_CHART, points);
 }
+
+/* Attempts of blocked addresses. The counter does not exist on SRM. */
+let hitsTimer = 0;
+let hitsInfo = null;
+
+function setHits(info) {
+  hitsInfo = info;
+  const box = document.getElementById("hits");
+  box.hidden = !info.available;
+  if (box.hidden) return;
+  const status = info.enabled ? (info.running ? "on" : "starting") : "off";
+  document.getElementById("hits-dot").className = "protect-dot " + { on: "good", starting: "wait", off: "" }[status];
+  setText("hits-status", t("lang_hits_status_" + status));
+  setText("hits-detail", t("lang_hits_detail_" + status));
+  document.getElementById("hits-on").hidden = info.enabled;
+  document.getElementById("hits-off").hidden = !info.enabled;
+  const plot = document.getElementById("hits-plot");
+  plot.hidden = !info.enabled && !info.days.length;
+  if (!plot.hidden) drawChart(HITS_CHART, info.days);
+}
+
+async function loadHits() {
+  const request = ++hitsRequest;
+  clearTimeout(hitsTimer);
+  let wait = 60000;
+  try {
+    const info = await api("hits", {}, `days=${chartSpan}`);
+    if (request !== hitsRequest) return;
+    // Drawing again would hide the values the user is just looking at.
+    if (JSON.stringify(info) !== JSON.stringify(hitsInfo)) setHits(info);
+    if (!info.available) return;
+    if (info.enabled && !info.running) wait = 3000;
+  } catch (err) {
+    /* DSM or nginx does not answer for a moment */
+  }
+  if (request === hitsRequest) hitsTimer = setTimeout(loadHits, wait);
+}
+
+async function postHits(what) {
+  const buttons = document.querySelectorAll("#hits .actions button");
+  setText("hits-notice", "");
+  for (const btn of buttons) btn.disabled = true;
+  try {
+    ++hitsRequest; // drops an answer from before the click
+    await api("hits", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ do: what }),
+    });
+  } catch (err) {
+    setText("hits-notice", t("lang_error") + ": " + err.message);
+  }
+  for (const btn of buttons) btn.disabled = false;
+  await loadHits();
+}
+
+document.getElementById("hits-on").addEventListener("click", () => postHits("on"));
+document.getElementById("hits-off").addEventListener("click", () => postHits("off"));
 
 /* Protection of Web Station and the reverse proxy. Shows the real state, not the setting. */
 const PROTECT_REASONS = {
@@ -1004,6 +1113,7 @@ async function refresh() {
   showLegacyTask(legacy);
   if (telemetry) renderWorks(telemetry);
   loadProtect();
+  loadHits();
   await loadChart();
   await refreshStatus();
 }
@@ -1138,12 +1248,12 @@ document.getElementById("reload").addEventListener("click", async () => {
   }
 });
 
-{
-  const host = document.getElementById("chart");
+for (const chart of [HISTORY_CHART, HITS_CHART]) {
+  const host = document.getElementById(chart.id);
   new ResizeObserver(() => {
     const w = Math.round(host.clientWidth);
-    if (!chartPoints.length || w === chartWidth) return;
-    drawChart(chartPoints);
+    if (!w || !chart.points || !chart.points.length || w === chart.width) return;
+    drawChart(chart, chart.points);
   }).observe(host);
 }
 

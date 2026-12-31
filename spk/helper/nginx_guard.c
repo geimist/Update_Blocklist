@@ -1106,14 +1106,103 @@ int nginx_guard_status(void)
     return installed ? NGX_ACTIVE : stuck ? NGX_STUCK : NGX_OFF;
 }
 
+const char *nginx_guard_lists(const char *sqlite, const char *db, struct net_list *allow, struct net_list *deny)
+{
+    const char *reason = read_db(sqlite, db, allow, deny);
+    if (reason != NULL)
+        return reason;
+    if (add_local(allow) != 0)
+        return "local_networks";
+    net_sort_unique(allow);
+    net_sort_unique(deny);
+    return NULL;
+}
+
+int nginx_guard_active(void)
+{
+    return exists(LIST);
+}
+
+/* Inodes of the sockets a process has open. */
+static size_t socket_inodes(pid_t pid, unsigned long *inode, size_t max)
+{
+    char dir[64], path[64 + 256], link[64];
+    struct dirent *e;
+    size_t n = 0;
+    DIR *d;
+    snprintf(dir, sizeof dir, "/proc/%ld/fd", (long)pid);
+    d = opendir(dir);
+    if (d == NULL)
+        return 0;
+    while (n < max && (e = readdir(d)) != NULL) {
+        ssize_t len;
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        len = readlink(path, link, sizeof link - 1);
+        if (len <= 0)
+            continue;
+        link[len] = '\0';
+        if (sscanf(link, "socket:[%lu]", &inode[n]) == 1)
+            n++;
+    }
+    closedir(d);
+    return n;
+}
+
+void nginx_guard_web_ports(unsigned char web[65536])
+{
+    static const char *tables[] = {"/proc/net/tcp", "/proc/net/tcp6"};
+    static unsigned long inode[4096];
+    char line[512];
+    int ports[64], count = 0, i;
+    size_t n = 0, k;
+    pid_t pid = nginx_pid();
+    FILE *f;
+
+    memset(web, 0, 65536);
+    web[80] = web[443] = 1; /* also while nginx is down */
+    if (pid != 0)
+        n = socket_inodes(pid, inode, sizeof inode / sizeof *inode);
+    for (i = 0; i < 2 && n > 0; i++) {
+        f = fopen(tables[i], "r");
+        if (f == NULL)
+            continue;
+        while (fgets(line, sizeof line, f) != NULL) {
+            unsigned int port, state;
+            unsigned long ino;
+            if (sscanf(line, " %*d: %*[0-9A-Fa-f]:%x %*[0-9A-Fa-f]:%*x %x %*s %*s %*s %*s %*s %lu", &port, &state, &ino) != 3
+                || state != 0x0a || port > 65535)
+                continue;
+            for (k = 0; k < n; k++)
+                if (inode[k] == ino)
+                    web[port] = 1;
+        }
+        fclose(f);
+    }
+    /* The DSM interface answers on every port of a server that includes dsm.*.conf. */
+    find_main_conf();
+    f = fopen(main_conf, "r");
+    if (f == NULL)
+        return;
+    while (fgets(line, sizeof line, f) != NULL) {
+        const char *p = line + strspn(line, " \t");
+        int v;
+        if (strncmp(p, "server {", 8) == 0)
+            count = 0;
+        else if (sscanf(p, "listen %d", &v) == 1 && v > 0 && v < 65536 && count < 64)
+            ports[count++] = v;
+        else if (strncmp(p, "include conf.d/dsm.*.conf;", 26) == 0)
+            for (i = 0; i < count; i++)
+                web[ports[i]] = 0;
+    }
+    fclose(f);
+}
+
 int nginx_guard_lookup(const char *sqlite, const char *db, const char *address)
 {
     struct net_list allow = {0}, deny = {0};
     struct net a;
-    if (net_parse(address, &a) != 0 || read_db(sqlite, db, &allow, &deny) != NULL || add_local(&allow) != 0)
+    if (net_parse(address, &a) != 0 || nginx_guard_lists(sqlite, db, &allow, &deny) != NULL)
         return 1;
-    net_sort_unique(&allow);
-    net_sort_unique(&deny);
     puts(net_contains(&allow, &a) ? "allowed" : net_contains(&deny, &a) ? "blocked" : "none");
     return 0;
 }

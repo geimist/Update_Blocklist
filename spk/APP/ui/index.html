@@ -182,11 +182,60 @@
         </ul>
       </details>
     </section>
+    <section id="hits" hidden>
+      <h2 data-i18n="lang_section_hits">Zugriffsversuche gesperrter Adressen</h2>
+      <p class="howto-text" data-i18n="lang_hits_lead"></p>
+      <div class="protect-state">
+        <span id="hits-dot" class="protect-dot" aria-hidden="true"></span>
+        <div>
+          <strong id="hits-status" role="status"></strong>
+          <span id="hits-detail"></span>
+        </div>
+      </div>
+      <div id="hits-plot" hidden>
+        <div class="chart-head">
+          <span data-i18n="lang_chart_span">Zeitraum</span>
+          <div class="segments" role="group"></div>
+        </div>
+        <div id="hits-chart" class="chart" role="group"></div>
+        <details id="hits-chart-table" class="chart-table" hidden>
+          <summary data-i18n="lang_chart_table">Tageswerte als Tabelle</summary>
+          <div class="table-wrap runs-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="lang_stats_time">Zeit</th>
+                  <th data-i18n="lang_hits_denied">Webseiten, Schutz aktiv</th>
+                  <th data-i18n="lang_hits_open">Webseiten, Schutz aus</th>
+                  <th data-i18n="lang_hits_other">Übrige Ports</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+      <div class="actions">
+        <button type="button" id="hits-on" data-i18n="lang_protect_on" hidden>Einschalten</button>
+        <button type="button" id="hits-off" class="ghost" data-i18n="lang_protect_off" hidden>Ausschalten</button>
+        <span id="hits-notice" class="protect-notice" role="alert"></span>
+      </div>
+      <details class="protect-more">
+        <summary data-i18n="lang_protect_more">Gut zu wissen</summary>
+        <ul>
+          <li data-i18n="lang_hits_more_count"></li>
+          <li data-i18n="lang_hits_more_web"></li>
+          <li data-i18n="lang_hits_more_other"></li>
+          <li data-i18n="lang_hits_more_hidden"></li>
+          <li data-i18n="lang_hits_more_privacy"></li>
+        </ul>
+      </details>
+    </section>
     <section>
       <h2 data-i18n="lang_section_stats">Läufe</h2>
       <div class="chart-head">
-        <span id="chart-span-name" data-i18n="lang_chart_span">Zeitraum</span>
-        <div id="chart-span" class="segments" role="group" aria-labelledby="chart-span-name"></div>
+        <span data-i18n="lang_chart_span">Zeitraum</span>
+        <div class="segments" role="group"></div>
       </div>
       <div id="chart" class="chart" role="group"></div>
       <details id="chart-table" class="chart-table" hidden>
@@ -201,7 +250,7 @@
                 <th data-i18n="lang_chart_added">Hinzugefügte</th>
               </tr>
             </thead>
-            <tbody id="chart-days"></tbody>
+            <tbody></tbody>
           </table>
         </div>
       </details>

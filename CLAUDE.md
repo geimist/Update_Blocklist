@@ -24,11 +24,16 @@ cd spk && ../.tools/go/bin/go test ./internal/backup -run TestRotateCascade
 cc -Wall addr_selftest.c -o /tmp/addr_selftest && /tmp/addr_selftest
 cc -Wall legacy_selftest.c legacy_task.c -o /tmp/legacy_selftest && /tmp/legacy_selftest
 cc -Wall net_rules_selftest.c net_rules.c -o /tmp/net_rules_selftest && /tmp/net_rules_selftest
+cc -Wall hit_selftest.c hit_core.c net_rules.c -o /tmp/hit_selftest && /tmp/hit_selftest
 # nginx_guard_test.sh: emergency tests of the nginx verbs, only on a DSM test device (kills nginx)
 
 # Guard of the nginx protection, with a fake helper (runs locally, about 5 s)
 spk/guard_test.sh
 # guard_device_test.sh: the same with the installed package, only on a DSM test device
+
+# Counter for attempts of blocked addresses, with a fake helper (runs locally, about 5 s)
+spk/counter_test.sh
+# hit_device_test.sh: with the installed package, only on a DSM test device; needs helper/hit_send.c
 
 # Lint the shell scripts
 shellcheck -S warning update_blocklist.sh spk/update_blocklist.sh
@@ -85,6 +90,7 @@ UI ─> index.cgi ─> ab-api ────────────────�
 - **`spk/internal/sysdb`** is not imported by `ab-api`, despite its package comment. Changes to write behaviour belong in the C helper.
 - **`autoban-scheduler.sh`** is an endless loop started by `start-stop-status`. It reads the interval and on/off switch from `app.db`; the DSM Task Scheduler is not involved.
 - **`autoban-guard.sh`** (DSM only, not in the SRM package) runs `ab-helper nginx-check` every minute while the nginx protection is on. The scheduler starts it and restarts it if it dies. Its state is in the table `state` of `app.db` (`nginx_*`). When in doubt it removes the rules: nobody may lose access to the device.
+- **`autoban-counter.sh`** (DSM only, not in the SRM package) runs `ab-helper count-hits` while `hits_state` in the table `state` is `on`. The helper listens passively for new TCP connections from blocked addresses, drops root after reading the list and ends when the list changes. Sums of the current hour are only in `/run/autoban.hits`, older ones in the table `hits`. Never store IP addresses.
 - **`spk/update_blocklist.sh`** detects package mode from its path or from `AUTOBAN_ROOT`. Flow: backup, download, comparison with the current entries, optional GeoIP filter, then delete/renew/insert in one transaction (`apply-batch`). If the download fails, the existing entries stay unchanged.
 - **UI** (`spk/APP/ui`): `autoban.js` is only the DSM window with an iframe; the actual UI is `index.html` and `app.js`, with no build step.
 

@@ -208,23 +208,18 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 
 ### Auswertung in der UI: Zugriffsversuche gesperrter Adressen
 
-Wunsch: Der Nutzer sieht, wie viele Versuche von gesperrten Adressen kamen, auch **ohne** eingeschalteten Schutz. **Vorschlag, noch nicht entschieden:**
+Umgesetzt: `ab-helper count-hits`, `spk/APP/bin/autoban-counter.sh`, Aktion `hits` in `ab-api`, Abschnitt `#hits` in der UI. Zählt auch **ohne** eingeschalteten Schutz, ist von Haus aus aus und hat einen eigenen Schalter.
 
-| Quelle | Schutz aus | Schutz an | Zählt |
-|---|---|---|---|
-| Passiver Zähler (wie `tools/measure_blocked_hits.sh`) | ja | ja | neue TCP-Verbindungen, nach Port |
-| nginx-Log, „access forbidden by rule“ | nein | ja | abgewiesene Anfragen |
-
-- **Messung auf einem echten NAS (30./31.12.2026, 1,0 Tage):** 41.217 Versuche, davon 2.394 (5,8 %) von 661 gesperrten Adressen. Davon 1.578 (66 %) auf Port 80 und 443, der Rest vor allem auf Mail-Ports. Ein Diagramm pro Tag hat damit genug Inhalt.
-- Grundlage der Anzeige ist der passive Zähler, weil er in beiden Fällen gleich zählt. Nur so ist vorher und nachher vergleichbar. Das nginx-Log zählt Anfragen, nicht Verbindungen, und dient höchstens als Gegenprobe.
-- Diagramm pro Tag mit zwei Teilen: **Ports von Webseiten und Reverse Proxy** und **übrige Ports**. Der erste Teil ist ohne Schutz als „nicht durch die Sperrliste geschützt“ gekennzeichnet, mit Schutz als „abgewiesen“.
-- DSM teilt sich 80 und 443 mit den Webseiten. Bei übrigen Ports ist nicht erkennbar, ob ein Dienst dahinter liegt oder DSM abgewiesen hat. Die Texte sprechen deshalb von „Versuchen“, nicht von „abgewehrten Angriffen“.
-- Umsetzung im Helper statt mit `tcpdump`: Der Kernel filtert auf neue Verbindungen, der Abgleich läuft im Speicher gegen dieselbe Liste wie die Regeln. Gespeichert werden nur Summen pro Stunde und Portgruppe, **keine IP-Adressen**.
-- Braucht einen dauerhaft laufenden Prozess mit Root-Rechten. Deshalb eigener Schalter, und vorher Last auf einem schwachen Gerät messen.
+- **Was zählt:** neue TCP-Verbindungen von Adressen der Blockliste. Zulassungsliste und lokale Netze zählen nicht, Wiederholungen desselben Versuchs auch nicht. Die Texte sprechen von „Versuchen“, nicht von „abgewehrten Angriffen“.
+- **Drei Summen pro Stunde:** Webseiten bei aktivem Schutz, Webseiten bei ausgeschaltetem Schutz, übrige Ports. „Webseiten“ sind alle Ports, auf denen nginx lauscht, außer denen der DSM-Oberfläche. Eigene Reverse-Proxy-Ports sind also dabei.
+- **Keine IP-Adressen** in Dateien oder Datenbank. Die laufende Stunde liegt nur in `/run/autoban.hits`, danach in der Tabelle `hits`.
+- **Rechte:** Root nur zum Öffnen der Sockets und zum Lesen der Liste, danach dauerhaft abgegeben. Bei geänderter Liste endet der Prozess und wird neu gestartet.
+- **Last auf der vDSM7 mit 216.700 Regeln:** Start etwa 2 s CPU-Zeit (auch nach jeder Listenänderung), im Leerlauf nicht messbar, bei 12.000 Paketen pro Sekunde etwa 4 % eines Kerns. Mehr als 2.000 Pakete pro Sekunde wertet er nicht aus, bei einer Flut zählt er also zu wenig. 7 MB Arbeitsspeicher.
+- **Geprüft auf DSM 7.4.1** mit `spk/hit_device_test.sh`, 12 von 12 bestanden. Offen: DSM 6, ARM, Bonding und Open vSwitch (keine Doppelzählung), Übersetzungen, Dokumentation.
+- **Messung auf einem echten NAS (30./31.12.2026, 1,0 Tage):** 41.217 Versuche, davon 2.394 (5,8 %) von 661 gesperrten Adressen, 1.578 davon auf Port 80 und 443.
 - Nicht sichtbar: die echte Adresse hinter QuickConnect-Relay oder einem vorgeschalteten Proxy.
-- Beim nginx-Log zu beachten: Auf DSM 7 stehen die meisten Abweisungen doppelt in `error.log`, aber nicht alle, und der Paketbenutzer darf die Datei nicht lesen.
 
-**Verlauf der Läufe überarbeitet** (`drawChart` in `app.js`): je ein Diagramm pro Größenordnung mit gemeinsamer Zeitachse, `CHART_PANELS` beschreibt die Reihen. Der Zähler soll dieselbe Darstellung nutzen. Vor dem Release `runs-de.png` und `runs-en.png` in `docs/public/img` neu aufnehmen.
+**Verlauf der Läufe überarbeitet** (`drawChart` in `app.js`): je ein Diagramm pro Größenordnung mit gemeinsamer Zeitachse, `HISTORY_CHART` und `HITS_CHART` beschreiben die Reihen. Der Zähler nutzt dieselbe Darstellung. Vor dem Release `runs-de.png` und `runs-en.png` in `docs/public/img` neu aufnehmen.
 
 ## Änderungen im Code
 

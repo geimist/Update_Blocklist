@@ -23,6 +23,7 @@
 #include <unistd.h>
 
 #include "addr.h"
+#include "hit_counter.h"
 #include "legacy_task.h"
 #include "nginx_guard.h"
 
@@ -53,7 +54,7 @@ static void die_errno(const char *msg)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: ab-helper {ensure-schema|count|export-deny|export-rows|delete-expired UNIX|insert-batch FILE RECORD EXPIRE DENY TYPE [META]|apply-batch DELETE RENEW INSERT RECORD EXPIRE DENY TYPE [META]|clear-blocklist|backup|restore SLOT|list-backups|export-db|legacy-task|ensure-var-link|nginx-apply|nginx-check|nginx-remove|nginx-status|nginx-lookup ADDRESS}\n");
+    fprintf(stderr, "usage: ab-helper {ensure-schema|count|export-deny|export-rows|delete-expired UNIX|insert-batch FILE RECORD EXPIRE DENY TYPE [META]|apply-batch DELETE RENEW INSERT RECORD EXPIRE DENY TYPE [META]|clear-blocklist|backup|restore SLOT|list-backups|export-db|legacy-task|ensure-var-link|nginx-apply|nginx-check|nginx-remove|nginx-status|nginx-lookup ADDRESS|count-hits}\n");
 }
 
 static int parse_i64(const char *s, long long *out)
@@ -983,6 +984,8 @@ int main(int argc, char **argv)
         return nginx_guard_apply(sqlite_bin, db_path, 0);
     if (strcmp(argv[i], "nginx-lookup") == 0 && i + 2 == argc)
         return nginx_guard_lookup(sqlite_bin, db_path, argv[i + 1]);
+    if (strcmp(argv[i], "count-hits") == 0 && i + 1 == argc)
+        return hit_counter_run(sqlite_bin, db_path, caller_uid, caller_gid);
     if (strcmp(argv[i], "ensure-schema") == 0 && i + 1 == argc)
         cmd_ensure();
     else if (strcmp(argv[i], "count") == 0 && i + 1 == argc)

@@ -75,7 +75,7 @@ mkdir -p "$root/APP/bin" "$root/APP/share"
 cp "$root/update_blocklist.sh" "$root/APP/bin/update_blocklist.sh"
 cp "$root/internal/appdb/schema.sql" "$root/APP/share/schema.sql"
 cp "$root/telemetry.json" "$root/APP/share/telemetry.json"
-chmod 755 "$root/APP/bin/update_blocklist.sh" "$root/APP/bin/autoban-scheduler.sh" "$root/APP/bin/autoban-guard.sh" "$root/APP/ui/index.cgi"
+chmod 755 "$root/APP/bin/update_blocklist.sh" "$root/APP/bin/autoban-scheduler.sh" "$root/APP/bin/autoban-guard.sh" "$root/APP/bin/autoban-counter.sh" "$root/APP/ui/index.cgi"
 chmod -R 755 "$root/APP/ui/texts"
 chmod 755 "$root/PKG/scripts/"* "$root/PKG/scripts/backup/"*
 

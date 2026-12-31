@@ -30,6 +30,14 @@ CREATE TABLE IF NOT EXISTS run_days (
   count_after  INTEGER NOT NULL
 );
 
+-- Connection attempts from blocked addresses, one row per full hour (Unix time).
+CREATE TABLE IF NOT EXISTS hits (
+  hour       INTEGER PRIMARY KEY,
+  web_open   INTEGER NOT NULL,
+  web_denied INTEGER NOT NULL,
+  other      INTEGER NOT NULL
+);
+
 INSERT OR IGNORE INTO settings(key, value) VALUES
   ('interval_minutes', '30'),
   ('blocklist_typ', 'all'),
