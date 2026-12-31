@@ -226,7 +226,7 @@ Umgesetzt: `ab-helper count-hits`, `spk/APP/bin/autoban-counter.sh`, Aktion `hit
 - **Messung auf einem echten NAS (30./31.12.2026, 1,0 Tage):** 41.217 Versuche, davon 2.394 (5,8 %) von 661 gesperrten Adressen, 1.578 davon auf Port 80 und 443.
 - Nicht sichtbar: die echte Adresse hinter QuickConnect-Relay oder einem vorgeschalteten Proxy.
 
-**Verlauf der Läufe überarbeitet** (`drawChart` in `app.js`): je ein Diagramm pro Größenordnung mit gemeinsamer Zeitachse, `HISTORY_CHART` und `HITS_CHART` beschreiben die Reihen. Der Zähler nutzt dieselbe Darstellung. Die Bilder in `docs/public/img` (`runs`, `protect`, `hits`) sind mit Beispieldaten neu aufgenommen. Website: `docs/guide/web-protection.md` und `docs/de/guide/web-protection.md`, sie erscheint erst mit dem Merge nach `master`.
+**Verlauf der Läufe überarbeitet** (`drawChart` in `app.js`): Gesamteinträge, Anzahl in der Liste und Hinzugefügte in einem Diagramm mit einer gemeinsamen Achse, `HISTORY_CHART` und `HITS_CHART` beschreiben die Reihen. Der Zähler nutzt dieselbe Darstellung. Die Bilder in `docs/public/img` (`runs`, `protect`, `hits`) sind mit Beispieldaten neu aufgenommen. Website: `docs/guide/web-protection.md` und `docs/de/guide/web-protection.md`, sie erscheint erst mit dem Merge nach `master`.
 
 ## Änderungen im Code
 

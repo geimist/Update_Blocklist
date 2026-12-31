@@ -471,11 +471,11 @@ const HISTORY_CHART = {
   id: "chart",
   empty: "lang_chart_empty",
   panels: [
-    { height: 150, series: [
+    { height: 220, series: [
       { key: "total", type: "area", label: "lang_chart_total" },
       { key: "online", type: "line", label: "lang_chart_online" },
+      { key: "added", type: "bar", label: "lang_chart_added" },
     ] },
-    { height: 76, series: [{ key: "added", type: "bar", label: "lang_chart_added" }] },
   ],
 };
 /* Attempts add up, so the numbers above the chart are sums of the whole range. */
@@ -603,40 +603,76 @@ function drawStack(svg, series, points, xAt, yAt, bottom, band) {
   }
 }
 
-function drawSeries(svg, item, points, xAt, yAt, bottom, band) {
-  const cls = "c-" + item.key;
-  if (item.type === "bar") {
-    const w = Math.max(1, Math.min(24, band - 2, band * 0.7));
-    for (const point of points) {
-      if (!point[item.key]) continue;
-      const y = Math.min(yAt(point[item.key]), bottom - 1);
-      svg.append(svgEl("path", { d: barPath(xAt(point) - w / 2, y, w, bottom), class: cls + " bar" }));
-    }
-    return;
+/* Columns stand between the fill of the area and all curves, so nothing is hidden. */
+function drawSeries(svg, series, points, xAt, yAt, bottom, band) {
+  const fills = svgEl("g", {});
+  const bars = svgEl("g", {});
+  const curves = svgEl("g", {});
+  svg.append(fills, bars, curves);
+  // The main series is first in the legend and is drawn on top.
+  for (const item of [...series].reverse()) {
+    if (item.type === "bar") drawBars(bars, item, points, xAt, yAt, bottom, band);
+    else drawCurve(fills, curves, item, points, xAt, yAt, bottom, band);
   }
+}
+
+function drawBars(group, item, points, xAt, yAt, bottom, band) {
+  const w = Math.max(1, Math.min(24, band - 2, band * 0.7));
+  for (const point of points) {
+    if (!point[item.key]) continue;
+    const y = Math.min(yAt(point[item.key]), bottom - 1);
+    const x = xAt(point) - w / 2;
+    // A frame needs some room. Very narrow or low columns are only filled.
+    const framed = w >= 5 && bottom - y >= 3;
+    const d = barPath(x, y, w, bottom);
+    if (!framed) {
+      group.append(svgEl("path", { d, class: `c-${item.key} bar thin` }));
+      continue;
+    }
+    // A light layer below keeps the color clean on top of the area.
+    // The frame lies inside the column and is open at the baseline.
+    group.append(
+      svgEl("path", { d, class: "bar-back" }),
+      svgEl("path", { d, class: `c-${item.key} bar glass` }),
+      svgEl("path", { d: barPath(x + 0.75, y + 0.75, w - 1.5, bottom).slice(0, -1), class: `c-${item.key} frame` }),
+    );
+  }
+}
+
+function drawCurve(fills, curves, item, points, xAt, yAt, bottom, band) {
+  const cls = "c-" + item.key;
   // Days without a run are missing. Only a faint line bridges them.
   const parts = [];
   points.forEach((point, i) => {
     if (i && point.ms - points[i - 1].ms === DAY_MS) parts[parts.length - 1].push(point);
     else parts.push([point]);
   });
-  const coords = (list) => list.map((point) => `${xAt(point)},${yAt(point[item.key])}`).join(" ");
+  const first = points[0];
+  const last = points[points.length - 1];
+  // A value stands for the whole day, so the curve goes on to the edges of the plot.
+  const start = xAt(first) - band / 2;
+  const end = xAt(last) + band / 2;
+  const xy = (part) => {
+    const list = part.map((point) => [xAt(point), yAt(point[item.key])]);
+    if (part[0] === first) list.unshift([start, list[0][1]]);
+    if (part[part.length - 1] === last) list.push([end, list[list.length - 1][1]]);
+    return list;
+  };
   parts.forEach((part, i) => {
     if (i) {
       const before = parts[i - 1];
-      svg.append(svgEl("polyline", { points: coords([before[before.length - 1], part[0]]), class: cls + " gap" }));
+      const gap = [before[before.length - 1], part[0]].map((point) => `${xAt(point)},${yAt(point[item.key])}`);
+      curves.append(svgEl("polyline", { points: gap.join(" "), class: cls + " gap" }));
     }
-    if (part.length > 1) {
-      if (item.type === "area") {
-        const base = `${xAt(part[part.length - 1])},${bottom} ${xAt(part[0])},${bottom}`;
-        svg.append(svgEl("polygon", { points: `${coords(part)} ${base}`, class: cls + " wash" }));
-      }
-      svg.append(svgEl("polyline", { points: coords(part), class: cls + " line" }));
+    const list = xy(part);
+    const [x, y] = list[list.length - 1];
+    if (list.length > 1) {
+      if (item.type === "area") fills.append(svgEl("polygon", { points: `${list.join(" ")} ${x},${bottom} ${list[0][0]},${bottom}`, class: cls + " wash" }));
+      curves.append(svgEl("polyline", { points: list.join(" "), class: cls + " line" }));
     }
-    const last = i === parts.length - 1;
-    if (item.type === "area" && (part.length === 1 || last)) {
-      const point = part[part.length - 1];
-      svg.append(svgEl("circle", { cx: xAt(point), cy: yAt(point[item.key]), r: last ? 5 : 4, class: cls + " dot" }));
+    const newest = i === parts.length - 1;
+    if (item.type === "area" && (part.length === 1 || newest)) {
+      curves.append(svgEl("circle", { cx: x, cy: y, r: newest ? 5 : 4, class: cls + " dot" }));
     }
   });
 }
@@ -710,9 +746,8 @@ function drawChart(chart, points) {
     const cross = svgEl("line", { y1: top, y2: bottom, class: "cross", visibility: "hidden" });
     svg.append(cross);
     crosses.push(cross);
-    // The main series is first in the legend and is drawn on top.
-    if (panel.series[0].type === "stack") drawStack(svg, panel.series, points, xAt, yAt, bottom, band);
-    else for (const item of [...panel.series].reverse()) drawSeries(svg, item, points, xAt, yAt, bottom, band);
+    const draw = panel.series[0].type === "stack" ? drawStack : drawSeries;
+    draw(svg, panel.series, points, xAt, yAt, bottom, band);
     if (axis) {
       const step = Math.max(1, Math.ceil(days / Math.max(1, Math.floor((w - left - right) / 80))));
       const options = days > 400 ? { month: "short", year: "numeric" } : { day: "numeric", month: "short" };

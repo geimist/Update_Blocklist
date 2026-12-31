@@ -185,7 +185,7 @@ label, .field { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
 label.wide, details, .actions, .settings-grid { grid-column: 1 / -1; }
 .howto-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
 .howto-text a { color: var(--navy); }
-.howto-text em { font-style: italic; color: var(--ink); }
+.howto-text strong { color: var(--ink); }
 .howto-note {
   display: flex;
   align-items: center;
@@ -419,6 +419,10 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .chart svg .wash { fill: currentColor; opacity: 0.12; }
 .chart svg .dot { fill: currentColor; stroke: var(--card); stroke-width: 2; }
 .chart svg .bar { fill: currentColor; }
+.chart svg .bar-back { fill: var(--card); opacity: 0.7; }
+.chart svg .bar.glass { opacity: 0.3; }
+.chart svg .bar.thin { opacity: 0.7; }
+.chart svg .frame { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .chart-legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; font-size: 13px; color: var(--muted); }
 .chart svg + .chart-legend { margin-top: 12px; }
 .chart-legend > span { display: inline-flex; align-items: baseline; gap: 7px; }
@@ -426,6 +430,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .chart-legend time { margin-left: auto; font-size: 12px; }
 .chart .key { flex: 0 0 auto; align-self: center; width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
 .chart .key.bar, .chart .key.stack { width: 9px; height: 11px; }
+.chart .key.bar { border: 1.5px solid currentColor; background: color-mix(in srgb, currentColor 30%, transparent); }
 .chart-tip {
   position: absolute;
   top: 34px;
