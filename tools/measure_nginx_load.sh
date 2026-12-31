@@ -3,7 +3,7 @@
 #
 # Measures how much work the protection for Web Station and the reverse proxy and
 # the counter for connection attempts cause on a device. Needs DSM with an AutoBan
-# beta that has both (1.2.5.9 or later) and auto block turned on in DSM.
+# beta that has both (1.2.5.15 or later) and auto block turned on in DSM.
 #
 # Run as root:
 #   bash measure_nginx_load.sh run    measures, takes 1 to 5 minutes

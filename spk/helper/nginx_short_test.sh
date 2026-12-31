@@ -9,6 +9,7 @@
 # number has to be smaller than the cost of the full list on this device.
 H=$1 HS=$2
 DB=/etc/synoautoblock.db STATUS=/run/autoban.status STAMP=/run/autoban/stamp LIST=/run/autoban/list.conf
+TESTED=/run/autoban/tested LOG=/var/log/nginx/error.log OTHER=/usr/local/etc/nginx/conf.d/autoban-test.none
 A=203.0.113.9 B=203.0.113.20 NET6=3fff:abcd::1
 fail=0
 [ "$(id -u)" = 0 ] && [ -x "$H" ] && [ -x "$HS" ] || { echo "usage: see the header"; exit 2; }
@@ -20,7 +21,7 @@ row() { sql "INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IP
 unrow() { sql "DELETE FROM AutoBlockIP WHERE IPStd='test'${1:+ AND IP='$1'};"; }
 web() { curl -s -m 5 -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $1" http://127.0.0.1:80/webdefault/images/logo.jpg; }
 get() { sed -n "s/^$1=//p" $STATUS; }
-finish() { unrow; ip -6 addr del $NET6/64 dev "$IF" 2>/dev/null; "$H" nginx-remove >/dev/null 2>&1; }
+finish() { unrow; rm -f $OTHER /usr/local/etc/nginx/conf.d/http.a-autoban-test.conf; ip -6 addr del $NET6/64 dev "$IF" 2>/dev/null; "$H" nginx-remove >/dev/null 2>&1; }
 trap finish EXIT
 trap 'exit 1' INT TERM HUP
 # run HELPER VERB, sets REASON, RC, KIND (short|full) and MS (CPU time)
@@ -33,6 +34,8 @@ go() {
     REASON=$(sed -n 's/^reason=//p' <<< "$out"); KIND=full
     [ -e $STAMP ] && [ "$s" = "$(stat -c %i:%Y $STAMP)" ] && KIND=short
 }
+# lines of the self-test in the log of nginx, DSM 7 writes them with a delay
+logged() { sleep 2; grep -c 'client: 192\.0\.2\.1,' $LOG; }
 t() { if [ "$2" = "$3" ]; then echo "ok    $1 ($MS ms CPU)"; else echo "FAIL  $1: expected '$2', got '$3'"; tail -n 3 /tmp/ab-short-err; cat $STATUS; fail=$((fail + 1)); fi; }
 
 unrow; row $A; row $B; sleep 3
@@ -41,6 +44,19 @@ echo "      $(get entries) entries, $(get covered) covered, $(get rules) rules, 
 t "everything is covered" "$(get entries)" "$(get covered)"
 go "$H" nginx-check;  t "first check is complete" "0 full" "$RC $KIND"
 go "$H" nginx-check;  t "second check is short" "0 short" "$RC $KIND"
+n=$(logged); go "$H" nginx-check; go "$H" nginx-check
+t "short checks leave no lines in the log of nginx" "0 short $n" "$RC $KIND $(logged)"
+rm -f $STAMP; go "$H" nginx-check
+t "neither does a complete check without a change" "0 full $n" "$RC $KIND $(logged)"
+: > $OTHER; go "$H" nginx-check
+t "websites are tested after a change of the nginx config" "0 yes" "$RC $([ "$(logged)" -gt "$n" ] && echo yes)"
+n=$(logged); go "$H" nginx-check; t "and then not again" "0 $n" "$RC $(logged)"
+read -r key at < $TESTED; echo "$key $((at - 3600))" > $TESTED; go "$H" nginx-check
+t "websites are tested again after an hour" "0 yes" "$RC $([ "$(logged)" -gt "$n" ] && echo yes)"
+echo "allow 192.0.2.1;" > /usr/local/etc/nginx/conf.d/http.a-autoban-test.conf; nginx -s reload; sleep 2
+go "$H" nginx-check; t "rules without effect are noticed after a change" "3 self_test_failed" "$RC $REASON"
+rm -f /usr/local/etc/nginx/conf.d/http.a-autoban-test.conf; go "$H" nginx-apply; t "apply again" "0 ok 403" "$RC $REASON $(web $A)"
+sleep 1; go "$H" nginx-check; go "$H" nginx-check
 unrow $A
 go "$H" nginx-check;  t "unblocked at once" "0 full 200 403" "$RC $KIND $(web $A) $(web $B)"
 row $A; go "$H" nginx-check; unrow $B

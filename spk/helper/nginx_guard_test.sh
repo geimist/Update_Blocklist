@@ -5,8 +5,8 @@
 #
 #   nginx_guard_test.sh HELPER HELPER_LOW_RULES HELPER_LOW_COST
 #
-# HELPER_LOW_RULES is built with -DMAX_RULES=100, HELPER_LOW_COST with
-# -DMAX_COST_US=-1. "ok" always includes that the DSM interface answers.
+# HELPER_LOW_RULES is built with -DMAX_RULES=100L, HELPER_LOW_COST with
+# -DMAX_COST_US=-1L. "ok" always includes that the DSM interface answers.
 H=$1 HR=$2 HC=$3
 DB=/etc/synoautoblock.db
 D=/usr/local/etc/nginx/conf.d
@@ -25,8 +25,9 @@ web() { code "$1" 80/webdefault/images/logo.jpg; }
 dsm() { code $BLOCKED "$PORT/"; }
 row() { sql "INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IPStd,Type,Meta) VALUES('$1',1,$2,$3,'test',$4,'$5');"; }
 unrow() { sql "DELETE FROM AutoBlockIP WHERE IPStd='test';"; }
-# own list, so that the result does not depend on the list of the device
-fill() { sql "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<4999) INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IPStd,Type,Meta) SELECT '198.19.'||(i/250)||'.'||(i%250+1),1,0,1,'fill',0,'' FROM n;"; }
+# own list, so that the result does not depend on the list of the device. Only odd
+# addresses, so that they cannot be merged and the list is too big for "no space left".
+fill() { sql "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<4999) INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IPStd,Type,Meta) SELECT '198.19.'||(i/125)||'.'||(i%125*2+1),1,0,1,'fill',0,'' FROM n;"; }
 workers() { ps -ef | grep '[n]ginx: worker process' | grep -v 'shutting down' | awk '{print $2}' | sort | tr '\n' ' '; }
 autoblock() { /usr/syno/bin/synowebapi --exec api=SYNO.Core.Security.AutoBlock method=set version=1 enable=$1 attempts=10 within_mins=5 expire_day=0 >/dev/null 2>&1; }
 up() { for _ in $(seq 50); do [ "$(dsm)" = 200 ] && return 0; sleep 0.2; done; return 1; }

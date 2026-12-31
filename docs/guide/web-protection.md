@@ -83,5 +83,5 @@ AutoBan counts every new connection, not every page. It only stores totals per h
 - Every new list first runs in a separate, short-lived nginx. There AutoBan checks the syntax, the effect and the extra time.
 - The only source is DSM's block list. AutoBan only reads it for this.
 - When you stop or uninstall the package, AutoBan removes all rules.
-- Rejected requests are logged in `/var/log/nginx/error.log`.
+- Rejected requests are logged in `/var/log/nginx/error.log`. Entries with the address `192.0.2.1` come from AutoBan's own self-test. It runs after changes and otherwise once an hour.
 :::

@@ -35,6 +35,7 @@
 #define LIST_NEW RUN_DIR "/list.new"
 #define LIST_PREV RUN_DIR "/list.prev"
 #define STAMP RUN_DIR "/stamp" /* what the last complete check has seen */
+#define TESTED RUN_DIR "/tested" /* when websites last rejected TEST_BLOCKED */
 #define LOCK_FILE "/run/autoban.lock"
 #define STATUS_FILE "/run/autoban.status"
 /* Exists while nginx may still use rules whose files are already gone. */
@@ -60,6 +61,11 @@
 #define THROTTLE_S (15 * 60)
 #endif
 #define FULL_CHECK_S (15 * 60)
+/* nginx logs every rejected request, so TEST_BLOCKED is only sent to the websites
+ * after a change and then again after this time. */
+#ifndef TEST_WEB_S
+#define TEST_WEB_S (60 * 60)
+#endif
 /* When a shortened list is tried in full length again. */
 #ifndef RETRY_S
 #define RETRY_S (60 * 60)
@@ -951,6 +957,8 @@ static int unlink_all(void)
     int any = had || exists(CONF_DSM);
     unlink(STAMP);
     unlink(STAMP ".tmp");
+    unlink(TESTED);
+    unlink(TESTED ".tmp");
     unlink(LIST);
     unlink(LIST_NEW);
     unlink(LIST_PREV);
@@ -1036,19 +1044,80 @@ struct live {
     int blocked;    /* 1 = TEST_BLOCKED is not in the user's allow list */
 };
 
+static unsigned long long hash_stat(unsigned long long h, const struct stat *st)
+{
+    unsigned long long v[] = {(unsigned long long)st->st_dev, (unsigned long long)st->st_ino, (unsigned long long)st->st_size,
+                              (unsigned long long)st->st_mtim.tv_sec, (unsigned long long)st->st_mtim.tv_nsec};
+    size_t i;
+    for (i = 0; i < sizeof v / sizeof *v; i++)
+        h = (h ^ v[i]) * 1099511628211ULL;
+    return h ^ h >> 32;
+}
+
+/* Changes with our rules, any file of the nginx config and a restart of nginx. */
+static unsigned long long config_hash(void)
+{
+    static const char *dirs[] = {CONF_D, "/etc/nginx/sites-enabled"};
+    unsigned long long h = 14695981039346656037ULL, sum = 0;
+    char path[PATH_MAX];
+    struct dirent *e;
+    struct stat st;
+    size_t i;
+    DIR *d;
+    if (stat(main_conf, &st) == 0)
+        h = hash_stat(h, &st);
+    if (stat(LIST, &st) == 0)
+        h = hash_stat(h, &st);
+    for (i = 0; i < sizeof dirs / sizeof *dirs; i++) {
+        d = opendir(dirs[i]);
+        if (d == NULL)
+            continue;
+        /* a sum, because the order of the entries is not fixed */
+        while ((e = readdir(d)) != NULL) {
+            snprintf(path, sizeof path, "%s/%s", dirs[i], e->d_name);
+            if (e->d_name[0] != '.' && stat(path, &st) == 0)
+                sum += hash_stat(14695981039346656037ULL, &st);
+        }
+        closedir(d);
+    }
+    return ((h ^ sum) * 1099511628211ULL ^ (unsigned long long)nginx_pid()) * 1099511628211ULL;
+}
+
+static int web_test_due(unsigned long long hash)
+{
+    unsigned long long old = 0;
+    long long at = 0, now = (long long)time(NULL);
+    int n;
+    FILE *f = fopen(TESTED, "r");
+    if (f == NULL)
+        return 1;
+    n = fscanf(f, "%llx %lld", &old, &at);
+    fclose(f);
+    return n != 2 || old != hash || at > now || now - at >= TEST_WEB_S;
+}
+
 /* The DSM interface must answer the blocked address as before, websites must not. */
 static int live_ok(const struct live *l)
 {
-    int dsm = 0, lan = 0, web = 0;
+    unsigned long long hash = config_hash();
+    int dsm = 0, lan = 0, web = 0, test_web = l->web && l->blocked && web_test_due(hash);
+    char text[64];
     double end = now_us() + 15e6;
     while (now_us() < end) {
         dsm = status_of(l->dsm_port, NULL, "/", TEST_BLOCKED);
         lan = l->web ? status_of(80, NULL, TEST_PATH, TEST_LAN) : 200;
-        web = l->web && l->blocked ? status_of(80, NULL, TEST_PATH, TEST_BLOCKED) : 403;
-        if (dsm == l->dsm_before && dsm != 403 && dsm != 0 && lan == 200 && web == 403)
+        web = test_web ? status_of(80, NULL, TEST_PATH, TEST_BLOCKED) : 403;
+        if (dsm == l->dsm_before && dsm != 403 && dsm != 0 && lan == 200 && web == 403) {
+            /* Without the file the next check simply tests again. */
+            if (test_web) {
+                snprintf(text, sizeof text, "%llx %lld\n", hash, (long long)time(NULL));
+                put_file(TESTED ".tmp", TESTED, text);
+            }
             return 1;
+        }
         nap(200);
     }
+    unlink(TESTED);
     note("self-test failed: dsm %d (before %d), local %d, blocked %d", dsm, l->dsm_before, lan, web);
     return 0;
 }
@@ -1469,6 +1538,7 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
 
     /* First the exemption for DSM, then the rules. */
     unlink(STAMP);
+    unlink(TESTED); /* new rules are always tested */
     if (put_file(CONF_TMP, CONF_DSM, "# Written by AutoBan: DSM checks its block list itself\nallow all;\n") != 0)
         return off("write_failed");
     unlink(LIST_PREV);
@@ -1488,6 +1558,7 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
     /* Going back is only fine if nobody was to be unblocked. */
     if (have_old && !urgent) {
         note("going back to the previous list");
+        unlink(TESTED);
         if (rename(LIST_PREV, LIST) == 0 && utimensat(AT_FDCWD, LIST, NULL, 0) == 0 && activate() && live_ok(&live)) {
             st_rules = old_rules;
             st_entries = old_entries;

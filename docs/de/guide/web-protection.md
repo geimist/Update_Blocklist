@@ -83,5 +83,5 @@ Gezählt wird jede neue Verbindung, nicht jede Seite. AutoBan speichert nur Summ
 - Jede neue Liste läuft zuerst in einem eigenen, kurzlebigen nginx. Dort prüft AutoBan die Syntax, die Wirkung und den Mehraufwand.
 - Quelle ist allein die Blockliste von DSM. AutoBan liest sie dafür nur.
 - Beim Stoppen oder Deinstallieren des Pakets entfernt AutoBan alle Regeln.
-- Abgewiesene Zugriffe stehen in `/var/log/nginx/error.log`.
+- Abgewiesene Zugriffe stehen in `/var/log/nginx/error.log`. Einträge mit der Adresse `192.0.2.1` stammen vom Selbsttest von AutoBan. Er läuft nach Änderungen und sonst einmal pro Stunde.
 :::
