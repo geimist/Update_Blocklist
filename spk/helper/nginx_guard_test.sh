@@ -11,6 +11,7 @@ H=$1 HR=$2 HC=$3
 DB=/etc/synoautoblock.db
 D=/usr/local/etc/nginx/conf.d
 BAD=$D/http.zz-autoban-test.conf
+SOCK=/run/autoban-test.sock
 BLOCKED=203.0.113.9
 PORT=$(sed -n 's/^[[:blank:]]*listen \([0-9]*\) default_server;.*/\1/p' /etc/nginx/nginx.conf | head -n 1)
 fail=0
@@ -24,12 +25,15 @@ web() { code "$1" 80/webdefault/images/logo.jpg; }
 dsm() { code $BLOCKED "$PORT/"; }
 row() { sql "INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IPStd,Type,Meta) VALUES('$1',1,$2,$3,'test',$4,'$5');"; }
 unrow() { sql "DELETE FROM AutoBlockIP WHERE IPStd='test';"; }
+# own list, so that the result does not depend on the list of the device
+fill() { sql "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<4999) INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IPStd,Type,Meta) SELECT '198.19.'||(i/250)||'.'||(i%250+1),1,0,1,'fill',0,'' FROM n;"; }
+workers() { ps -ef | grep '[n]ginx: worker process' | grep -v 'shutting down' | awk '{print $2}' | sort | tr '\n' ' '; }
 autoblock() { /usr/syno/bin/synowebapi --exec api=SYNO.Core.Security.AutoBlock method=set version=1 enable=$1 attempts=10 within_mins=5 expire_day=0 >/dev/null 2>&1; }
 up() { for _ in $(seq 50); do [ "$(dsm)" = 200 ] && return 0; sleep 0.2; done; return 1; }
 clean() { ! ls $D/*autoban.conf $D/autoban.tmp /run/autoban /var/tmp/nginx/autoban-trial >/dev/null 2>&1; }
 finish() {
-    rm -f $BAD
-    unrow
+    rm -f $BAD $BAD.off $SOCK $SOCK.old
+    unrow; sql "DELETE FROM AutoBlockIP WHERE IPStd='fill';"
     [ -n "$AB_OFF" ] && autoblock true
     grep -q " /run/autoban " /proc/mounts && umount /run/autoban
     "$H" nginx-remove >/dev/null 2>&1
@@ -50,6 +54,7 @@ t() {
 }
 
 [ "$(dsm)" = 200 ] || { echo "DSM does not answer on port $PORT"; exit 2; }
+fill
 row $BLOCKED 0 1 0 ''
 
 go "$H" nginx-apply;                              t "apply" "0 ok 403 200" "$RC $REASON $(web $BLOCKED) $(web 198.18.0.7)"
@@ -80,8 +85,9 @@ go "$H" nginx-apply;                              t "apply after that" "0 ok" "$
 
 echo 'broken' > $BAD
 row 203.0.113.10 0 1 0 ''
-go "$H" nginx-apply;                              t "somebody else's broken file" "3 nginx_config_broken yes" "$RC $REASON $(clean && echo yes)"
+go "$H" nginx-apply;                              t "somebody else's broken file" "4 nginx_config_broken yes" "$RC $REASON $(clean && echo yes)"
 rm -f $BAD
+go "$H" nginx-remove;                             t "rules gone after the repair" "0 removed 200" "$RC $REASON $(web $BLOCKED)"
 go "$H" nginx-apply;                              t "file repaired" "0 ok" "$RC $REASON"
 
 go "$HR" nginx-apply;                             t "fixed limit" "3 too_many_rules yes" "$RC $REASON $(clean && echo yes)"
@@ -108,6 +114,16 @@ t "helper killed 12 times, config stays valid" "0 0" "$bad $(ps -ef | grep -c '[
 go "$H" nginx-apply;                              t "apply after that" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
 for _ in 1 2 3; do "$H" nginx-apply >/dev/null 2>&1 & done; wait
 go "$H" nginx-status;                             t "three runs at once" "0 ok" "$RC $REASON"
+
+# A crashed nginx leaves its unix socket behind, then nginx ignores every reload.
+echo "server { listen unix:$SOCK; }" > $BAD; "$H" nginx-remove >/dev/null 2>&1; "$H" nginx-apply >/dev/null 2>&1
+mv $SOCK $SOCK.old; mv $BAD $BAD.off; "$H" nginx-remove >/dev/null 2>&1; "$H" nginx-apply >/dev/null 2>&1
+mv $SOCK.old $SOCK; mv $BAD.off $BAD
+w=$(workers); { systemctl reload nginx || initctl reload nginx; } >/dev/null 2>&1; sleep 4
+t "unused socket blocks the reload (precondition)" "$w" "$(workers)"
+go "$H" nginx-remove;                             t "remove in spite of that" "0 removed 200 yes" "$RC $REASON $(web $BLOCKED) $(clean && echo yes)"
+rm -f $BAD
+go "$H" nginx-apply;                              t "apply after that" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
 
 go "$H" nginx-remove;                             t "remove" "0 removed 200 yes" "$RC $REASON $(web $BLOCKED) $(clean && echo yes)"
 echo "failed: $fail"

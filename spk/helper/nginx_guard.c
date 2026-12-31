@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -34,6 +35,8 @@
 #define LIST_PREV RUN_DIR "/list.prev"
 #define LOCK_FILE "/run/autoban.lock"
 #define STATUS_FILE "/run/autoban.status"
+/* Exists while nginx may still use rules whose files are already gone. */
+#define STUCK_FILE "/run/autoban.stuck"
 #define NGINX_PID "/run/nginx.pid"
 #define SYNOINFO "/etc/synoinfo.conf"
 /* The AppArmor profile lets nginx write here. */
@@ -191,7 +194,7 @@ static int report(int code, const char *reason)
     char text[512];
     snprintf(text, sizeof text,
              "state=%s\nreason=%s\nrules=%ld\nmax_rules=%ld\nskipped=%ld\ncost_us=%ld\nmax_cost_us=%ld\nchecked=%lld\n",
-             code == NGX_ACTIVE ? "active" : "off", reason, st_rules, MAX_RULES, st_skipped, st_cost, MAX_COST_US,
+             code == NGX_ACTIVE ? "active" : code == NGX_STUCK ? "stuck" : "off", reason, st_rules, MAX_RULES, st_skipped, st_cost, MAX_COST_US,
              (long long)time(NULL));
     put_file(STATUS_FILE ".tmp", STATUS_FILE, text);
     fputs(text, stdout);
@@ -772,6 +775,147 @@ static int service(const char *verb)
     return run(120, bin, verb, "nginx", NULL);
 }
 
+/*
+ * Start time of the newest child of the nginx master in clock ticks, 0 = none.
+ * *old counts the children started up to "before" that still take requests.
+ */
+static unsigned long long newest_worker(unsigned long long before, int *old)
+{
+    unsigned long long newest = 0;
+    long master = (long)nginx_pid();
+    struct dirent *e;
+    DIR *d = master != 0 ? opendir("/proc") : NULL;
+    *old = 0;
+    if (d == NULL)
+        return 0;
+    while ((e = readdir(d)) != NULL) {
+        char path[300], buf[1024], *p;
+        unsigned long long start;
+        long ppid;
+        size_t n;
+        FILE *f;
+        if (!isdigit((unsigned char)e->d_name[0]))
+            continue;
+        snprintf(path, sizeof path, "/proc/%s/stat", e->d_name);
+        f = fopen(path, "r");
+        if (f == NULL)
+            continue;
+        n = fread(buf, 1, sizeof buf - 1, f);
+        fclose(f);
+        buf[n] = '\0';
+        p = strrchr(buf, ')'); /* the name can contain blanks */
+        if (p == NULL
+            || sscanf(p + 1, " %*c %ld %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %*s %llu", &ppid,
+                      &start) != 2
+            || ppid != master)
+            continue;
+        if (start > newest)
+            newest = start;
+        if (start > before)
+            continue;
+        snprintf(path, sizeof path, "/proc/%s/cmdline", e->d_name);
+        f = fopen(path, "r");
+        if (f == NULL)
+            continue;
+        n = fread(buf, 1, sizeof buf - 1, f);
+        fclose(f);
+        buf[n] = '\0';
+        if (n > 0 && strstr(buf, "shutting down") == NULL)
+            (*old)++;
+    }
+    closedir(d);
+    return newest;
+}
+
+/* 1 = a socket file nobody listens on any more */
+static int socket_is_stale(const char *path)
+{
+    struct sockaddr_un sa = {.sun_family = AF_UNIX};
+    struct stat st;
+    char line[512];
+    int fd, refused, used = 0;
+    FILE *f;
+    if (strncmp(path, "/run/", 5) != 0 || strstr(path, "..") != NULL || strlen(path) >= sizeof sa.sun_path
+        || lstat(path, &st) != 0 || !S_ISSOCK(st.st_mode))
+        return 0;
+    strcpy(sa.sun_path, path);
+    fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (fd < 0)
+        return 0;
+    refused = connect(fd, (struct sockaddr *)&sa, sizeof sa) != 0 && errno == ECONNREFUSED;
+    close(fd);
+    f = refused ? fopen("/proc/net/unix", "r") : NULL;
+    if (f == NULL)
+        return 0;
+    while (fgets(line, sizeof line, f) != NULL) {
+        char *p = strstr(line, path);
+        if (p != NULL && p[strcspn(p, " \n")] != '\0' && strcspn(p, " \n") == strlen(path))
+            used = 1;
+    }
+    fclose(f);
+    return !used;
+}
+
+/*
+ * After a crash nginx leaves its unix sockets behind, e.g. the one of Web
+ * Station on DSM 7. From then on every reload fails with "Address already in
+ * use", but systemd reports success. Returns the number of removed sockets.
+ */
+static int free_stale_sockets(void)
+{
+    char *argv[] = {nginx_bin, "-T", "-q", "-c", main_conf, NULL};
+    char line[512];
+    int n = 0;
+    FILE *out = tmpfile();
+    if (out == NULL)
+        return 0;
+    if (wait_for(spawn(argv, fileno(out)), 60) == 0) {
+        rewind(out);
+        while (fgets(line, sizeof line, out) != NULL) {
+            char path[128], *p = line;
+            /* also finds "server { listen unix:...; }" on one line */
+            while ((p = strstr(p, "listen")) != NULL) {
+                p += 6;
+                if (sscanf(p, "%*[ \t\"']unix:%127[^; \t\"'\n]", path) == 1 && socket_is_stale(path)
+                    && unlink(path) == 0) {
+                    note("removed the unused socket %s, it blocked the reload", path);
+                    n++;
+                }
+            }
+        }
+    }
+    fclose(out);
+    return n;
+}
+
+/*
+ * The exit code of the service manager says nothing about the result: nginx
+ * silently keeps its old config when it cannot use the new one. Only new
+ * workers prove that the reload took place. The old ones go on answering for
+ * a moment, so wait until the last of them has stopped taking requests.
+ */
+static int reload(void)
+{
+    int i, old;
+    unsigned long long before = newest_worker(0, &old);
+    if (service("reload") != 0) {
+        note("reload failed");
+        return -1;
+    }
+    for (i = 0; i < 200; i++) {
+        if (newest_worker(before, &old) > before && old == 0) {
+            unlink(STUCK_FILE);
+            return 0;
+        }
+        nap(100);
+        /* nginx tries for 2.5 s to get an address */
+        if (i == 40 && free_stale_sockets() > 0 && service("reload") != 0)
+            break;
+    }
+    note("nginx did not take over the new config");
+    return -1;
+}
+
 static int nginx_gone(void)
 {
     int i;
@@ -799,30 +943,39 @@ static int unlink_all(void)
     return any;
 }
 
-static void remove_all(void)
+/* Makes nginx forget rules whose files were just removed. */
+static void forget_rules(void)
 {
-    if (!unlink_all())
-        return;
+    int i, done = 0;
     note("rules removed");
+    /* set first, so that an abort is noticed by the next run */
+    put_file(STUCK_FILE ".tmp", STUCK_FILE, "");
     if (nginx_gone()) {
         note("nginx was not running, starting it");
-        service("start");
+        done = service("start") == 0;
     } else if (!config_ok(main_conf, 1)) {
         note("another file breaks the nginx config, no reload");
-    } else if (service("reload") != 0) {
-        note("reload failed");
     } else {
-        /* the reload can finish in the background */
-        int i;
-        for (i = 0; i < 25 && status_of(80, NULL, TEST_PATH, TEST_BLOCKED) == 403; i++)
-            nap(200);
+        done = reload() == 0;
     }
+    if (!done)
+        return;
+    unlink(STUCK_FILE);
+    /* DSM can reload nginx at the same time */
+    for (i = 0; i < 25 && status_of(80, NULL, TEST_PATH, TEST_BLOCKED) == 403; i++)
+        nap(200);
+}
+
+static int report_off(const char *reason)
+{
+    return report(exists(STUCK_FILE) ? NGX_STUCK : NGX_OFF, reason);
 }
 
 static int off(const char *reason)
 {
-    remove_all();
-    return report(NGX_OFF, reason);
+    if (unlink_all() || exists(STUCK_FILE))
+        forget_rules();
+    return report_off(reason);
 }
 
 struct live {
@@ -851,7 +1004,7 @@ static int live_ok(const struct live *l)
 
 static int activate(void)
 {
-    return config_ok(main_conf, 1) && service("reload") == 0;
+    return config_ok(main_conf, 1) && reload() == 0;
 }
 
 static int take_lock(void)
@@ -891,7 +1044,8 @@ int nginx_guard_remove(void)
 {
     if (begin() != 0)
         return 1;
-    off("removed");
+    if (off("removed") == NGX_STUCK)
+        return NGX_STUCK;
     return exists(CONF_HTTP) || exists(CONF_DSM) || exists(LIST) ? 1 : 0;
 }
 
@@ -900,6 +1054,7 @@ int nginx_guard_status(void)
     char line[256], reason[64] = "unknown";
     FILE *f = fopen(STATUS_FILE, "r");
     int installed = exists(CONF_HTTP) && exists(CONF_DSM) && exists(LIST);
+    int stuck = !installed && exists(STUCK_FILE);
     if (f == NULL) {
         printf("state=off\nreason=not_applied\n");
         return NGX_OFF;
@@ -907,7 +1062,7 @@ int nginx_guard_status(void)
     while (fgets(line, sizeof line, f) != NULL) {
         if (strncmp(line, "state=", 6) == 0) {
             if (!installed)
-                strcpy(line, "state=off\n");
+                strcpy(line, stuck ? "state=stuck\n" : "state=off\n");
         } else if (!installed && strcmp(line, "reason=ok\n") == 0) {
             snprintf(reason, sizeof reason, "files_missing");
             strcpy(line, "reason=files_missing\n");
@@ -915,7 +1070,7 @@ int nginx_guard_status(void)
         fputs(line, stdout);
     }
     fclose(f);
-    return installed ? NGX_ACTIVE : NGX_OFF;
+    return installed ? NGX_ACTIVE : stuck ? NGX_STUCK : NGX_OFF;
 }
 
 int nginx_guard_apply(const char *sqlite, const char *db, int now)
@@ -974,13 +1129,13 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
 
     /* An error in somebody else's file: change nothing, take ours away. */
     if (!config_ok(main_conf, 1)) {
-        if (!unlink_all())
-            return report(NGX_OFF, "nginx_config_broken");
-        if (config_ok(main_conf, 1)) {
-            service("reload");
-            return report(NGX_OFF, "list_rejected");
+        reason = "nginx_config_broken";
+        if (unlink_all()) {
+            if (config_ok(main_conf, 0))
+                reason = "list_rejected";
+            forget_rules();
         }
-        return report(NGX_OFF, "nginx_config_broken");
+        return report_off(reason);
     }
 
     if ((mkdir(RUN_DIR, 0755) != 0 && errno != EEXIST) || lstat(RUN_DIR, &st) != 0 || !S_ISDIR(st.st_mode)
@@ -999,9 +1154,13 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
     if (rename(LIST_NEW, LIST) != 0
         || put_file(CONF_TMP, CONF_HTTP, "# Written by AutoBan\ninclude " RUN_DIR "/*.conf;\n") != 0)
         return off("write_failed");
-    if (activate() && live_ok(&live)) {
-        unlink(LIST_PREV);
-        return report(NGX_ACTIVE, "ok");
+    reason = "reload_failed";
+    if (activate()) {
+        if (live_ok(&live)) {
+            unlink(LIST_PREV);
+            return report(NGX_ACTIVE, "ok");
+        }
+        reason = "self_test_failed";
     }
     /* Going back is only fine if nobody was to be unblocked. */
     if (have_old && change == GREW) {
@@ -1011,5 +1170,5 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
             return report(NGX_ACTIVE, "kept_previous");
         }
     }
-    return off("self_test_failed");
+    return off(reason);
 }

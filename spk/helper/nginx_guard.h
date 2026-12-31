@@ -10,13 +10,15 @@
  *                              nginx always boots without them.
  *
  * Exit codes: 0 = protection is active, 3 = it is off (see "reason"),
- * 1 = internal error.
+ * 4 = "stuck": the files are gone, but nginx did not reload and may still use
+ * the old rules (every further run tries again), 1 = internal error.
  */
 #ifndef AUTOBAN_NGINX_GUARD_H
 #define AUTOBAN_NGINX_GUARD_H
 
 #define NGX_ACTIVE 0
 #define NGX_OFF 3
+#define NGX_STUCK 4
 
 /* now = 1 applies every change at once. Otherwise lists that only grew are
  * applied at most every 15 minutes, and everything else at once. */

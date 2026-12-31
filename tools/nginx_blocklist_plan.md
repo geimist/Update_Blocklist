@@ -97,7 +97,7 @@ Alle ohne freie Argumente. Eine Sperrdatei verhindert parallele Läufe.
 | `nginx-remove` | alles entfernen, nginx neu laden |
 | `nginx-status` | letzten Stand ausgeben, ändert nichts |
 
-Rückgabe: `0` aktiv, `3` aus mit `reason=…`, `1` interner Fehler. Dazu Zahl der Regeln, gemessener Aufwand und beide Grenzen.
+Rückgabe: `0` aktiv, `3` aus mit `reason=…`, `4` hängt (`state=stuck`, siehe „Reload prüfen“), `1` interner Fehler. Dazu Zahl der Regeln, gemessener Aufwand und beide Grenzen.
 
 **Ablauf**
 
@@ -116,6 +116,12 @@ Rückgabe: `0` aktiv, `3` aus mit `reason=…`, `1` interner Fehler. Dazu Zahl d
 | LAN-Adresse auf Port 80 | 200 |
 
 Einen dauerhaften Prüf-Server im laufenden nginx gibt es bewusst nicht: Sein Socket könnte nach einem harten Absturz liegen bleiben und den Neustart von nginx verhindern.
+
+**Reload prüfen:** Der Rückgabewert von `systemctl reload nginx` sagt nichts aus. Stürzt nginx auf DSM 7 hart ab, bleibt der Socket von Web Station liegen (`/run/webstation_default.sock`). Danach scheitert jeder Reload mit „Address already in use“, und nginx arbeitet still mit der alten Konfiguration weiter. systemd meldet trotzdem Erfolg, der Fehler steht nur in `/var/log/nginx/error_default.log`. Aufgefallen ist das in den Notfalltests auf vDSM7: Die Regeln waren entfernt, die Adresse aber weiter gesperrt. Deshalb gilt:
+
+- Ein Reload zählt erst, wenn nginx neue Worker gestartet hat und kein alter mehr Anfragen annimmt.
+- Kommt er nach 4 s nicht an, löscht der Helper Sockets, auf denen nachweislich niemand mehr lauscht, und lädt neu.
+- Hilft auch das nicht, meldet er `state=stuck`: Die Dateien sind weg, nginx nutzt aber vielleicht noch die alten Regeln. Jeder weitere Lauf versucht es erneut. Die DSM-Oberfläche bleibt dabei durch die Ausnahme erreichbar. Die GUI muss diesen Zustand anzeigen und einen Neustart des NAS empfehlen.
 
 ### Grenze für die Zahl der Regeln
 
@@ -243,7 +249,11 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 | 18 | Reverse Proxy mit Zugriffskontrollprofil | Profil gilt unverändert |
 | 19 | Mehr als 500.000 Regeln oder mehr als 1 ms Aufwand | Schutz bleibt aus, Grund ist abrufbar |
 
-**Stand Helper, DSM 6.2.4:** 22 automatische Prüfungen bestanden (`spk/helper/nginx_guard_test.sh`), darunter Teile von Nr. 1, 3, 3a, 4, 7, 11, 15, 16, 17 und 19. Offen: DSM 7 und alle Tests mit echtem Neustart.
+**Stand Helper:** automatische Prüfungen mit `spk/helper/nginx_guard_test.sh`, darunter Teile von Nr. 1, 3, 3a, 4, 7, 11, 15, 16, 17 und 19.
+
+- **DSM 7.4.1 und DSM 6.2.4:** jeweils 26 von 26 bestanden.
+- **Neustart mit beschädigter Liste (Nr. 6):** auf beiden bestanden, auf DSM 6 noch mit dem Helper vor der Reload-Prüfung. Am Startvorgang ist der Helper nicht beteiligt.
+- Offen: die übrigen Tests mit echtem Neustart. Sie brauchen den Wächter.
 
 ## Notausgang für Nutzer
 
