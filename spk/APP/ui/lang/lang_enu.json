@@ -193,8 +193,8 @@
   "lang_hits_other": "Other ports",
   "lang_hits_empty": "No connection attempts counted yet.",
   "lang_hits_more_count": "Every new connection is counted, not every page that is opened. The number does not tell whether an attempt would have been successful.",
-  "lang_hits_more_web": "“Websites” are the ports of Web Station and the reverse proxy (e.g. for Docker containers). While the protection is on, AutoBan rejects these connections. “Unprotected” means that the protection was off, or that AutoBan had to shorten the block list and the address was left out.",
-  "lang_hits_more_other": "“Other ports” are for example DSM, mail or SSH, even if no service is running there. AutoBan cannot tell whether DSM has rejected a connection.",
+  "lang_hits_more_web": "“Websites” are the ports of Web Station and the reverse proxy (e.g. for Docker containers). While the protection is on, AutoBan rejects these connections. “Unprotected” means that no rule applied to the address at that moment. Either the protection was off, the NAS had been restarted only a few minutes before, the address is new on the list (up to 15 minutes), or AutoBan had to shorten the block list.",
+  "lang_hits_more_other": "“Other ports” are all the others, even if no service is running there. The services of DSM, such as sign-in, SSH or SMB, reject blocked addresses themselves. Containers and most third-party packages are not protected if they open their own port. The counter does not tell these apart.",
   "lang_hits_more_hidden": "Connections through QuickConnect or an upstream proxy are missing, because the original address is not visible there.",
   "lang_hits_more_privacy": "AutoBan only stores sums per hour, no IP addresses. The traffic itself is not changed."
 }

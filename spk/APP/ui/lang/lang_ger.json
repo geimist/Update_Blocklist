@@ -193,8 +193,8 @@
   "lang_hits_other": "Übrige Ports",
   "lang_hits_empty": "Noch keine Zugriffsversuche gezählt.",
   "lang_hits_more_count": "Gezählt wird jede neue Verbindung, nicht jede aufgerufene Seite. Die Zahl sagt nicht, ob ein Versuch erfolgreich gewesen wäre.",
-  "lang_hits_more_web": "„Webseiten“ sind die Ports von Web Station und Reverse Proxy (z. B. für Docker-Container). Bei aktivem Schutz weist AutoBan diese Zugriffe ab. „Ohne Schutz“ heißt: Der Schutz war aus, oder AutoBan musste die Blockliste kürzen und die Adresse war nicht dabei.",
-  "lang_hits_more_other": "„Übrige Ports“ sind zum Beispiel DSM, Mail oder SSH, auch wenn dort kein Dienst läuft. Ob DSM einen Zugriff abgewiesen hat, kann AutoBan nicht erkennen.",
+  "lang_hits_more_web": "„Webseiten“ sind die Ports von Web Station und Reverse Proxy (z. B. für Docker-Container). Bei aktivem Schutz weist AutoBan diese Zugriffe ab. „Ohne Schutz“ heißt: Für die Adresse galt gerade keine Regel. Entweder war der Schutz aus, das NAS wurde erst vor wenigen Minuten neu gestartet, die Adresse ist neu auf der Liste (bis zu 15 Minuten), oder AutoBan musste die Blockliste kürzen.",
+  "lang_hits_more_other": "„Übrige Ports“ sind alle anderen, auch wenn dort kein Dienst läuft. Die Dienste von DSM, etwa Anmeldung, SSH oder SMB, weisen gesperrte Adressen selbst ab. Nicht geschützt sind Container und die meisten Pakete anderer Anbieter, wenn sie einen eigenen Port öffnen. Der Zähler trennt das nicht.",
   "lang_hits_more_hidden": "Zugriffe über QuickConnect oder einen vorgeschalteten Proxy fehlen, weil dort die ursprüngliche Adresse nicht sichtbar ist.",
   "lang_hits_more_privacy": "AutoBan speichert nur Summen pro Stunde, keine IP-Adressen. Der Datenverkehr wird dabei nicht verändert."
 }
