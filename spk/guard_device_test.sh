@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests guard and package scripts with the installed package. ONLY FOR TEST DEVICES:
 # kills nginx, stops the package and changes auto block. Everything is undone at the end.
-# Run as root. Needs Web Station and an uptime of more than 3 minutes. Takes about 3 minutes.
+# Run as root. Needs Web Station. DSM must have been reachable for 5 minutes since the
+# last restart. Takes about 3 minutes.
 P=/var/packages/AutoBan
 DB=$P/var/app.db
 SYS=/etc/synoautoblock.db
@@ -12,7 +13,9 @@ PORT=$(sed -n 's/^[[:blank:]]*listen \([0-9]*\) default_server;.*/\1/p' /etc/ngi
 fail=0
 
 [ "$(id -u)" = 0 ] && [ -x $P/target/bin/autoban-guard.sh ] || { echo "needs root and a package with the guard"; exit 2; }
-[ "$(cut -d. -f1 /proc/uptime)" -gt 180 ] || { echo "wait until the device runs for 3 minutes"; exit 2; }
+read -r id since < $P/var/guard.boot
+[ "$id" = "$(cat /proc/sys/kernel/random/boot_id)" ] && [ "$(($(cut -d. -f1 /proc/uptime) - since))" -ge 300 ] \
+    || { echo "wait until DSM has been reachable for 5 minutes"; exit 2; }
 [ -z "$(sqlite3 $DB "SELECT 1 FROM state WHERE key='nginx_state' AND value<>'off'")" ] || { echo "protection is on, turn it off first"; exit 2; }
 
 app() { sqlite3 -cmd '.timeout 10000' $DB "$1"; }
@@ -68,7 +71,9 @@ unblock; wake;                 t "unblocked" 40 '[ "$(web)" = 200 ]'
 block; $PKG stop AutoBan >/dev/null 2>&1
 t "package stopped" 1 'clean && [ -z "$(guard)" ] && [ "$(web)" = 200 ] && [ "$(state)" = on ]'
 $PKG start AutoBan >/dev/null 2>&1; t "package started" 40 '[ "$(web)" = 403 ]'
-killall -9 nginx;              t "nginx killed" 90 '[ "$(code "$PORT/")" = 200 ] && [ "$(web)" = 403 ]'
+# Before nginx starts again systemd stops the packages that depend on it. The fcgiwrap
+# service of Web Station sometimes ignores that and is only killed after 90 s.
+killall -9 nginx;              t "nginx killed" 150 '[ "$(code "$PORT/")" = 200 ] && [ "$(web)" = 403 ]'
 su -s /bin/sh AutoBan -c "SYNOPKG_PKGNAME=AutoBan $P/scripts/preuninst" >/dev/null 2>&1
 t "script before uninstalling" 1 'clean && [ -z "$(guard)" ] && [ "$(web)" = 200 ]'
 $PKG stop AutoBan >/dev/null 2>&1; $PKG start AutoBan >/dev/null 2>&1

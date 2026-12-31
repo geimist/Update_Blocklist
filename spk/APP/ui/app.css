@@ -129,6 +129,45 @@ main { max-width: 1100px; margin: 0 auto; padding: 18px; display: grid; gap: 16p
   border-radius: 12px;
   line-height: 1.5;
 }
+.protect-state {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 12px;
+  line-height: 1.5;
+}
+.protect-state #protect-detail { color: var(--muted); }
+.protect-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: #9aa7b8;
+}
+.protect-dot.good { background: #16a34a; }
+.protect-dot.wait { background: #d97706; }
+.protect-dot.bad { background: var(--red); }
+.protect-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.protect-limit meter { width: 160px; height: 14px; }
+#protect .legacy-warn { margin: 0 0 12px; }
+.protect-notice { color: var(--red); }
+.protect-more { margin-top: 14px; }
+.protect-more ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.protect-more li + li { margin-top: 6px; }
 section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
 h2 { margin: 0 0 12px; font-size: 16px; }
 form, .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -288,6 +327,7 @@ button {
   cursor: pointer;
 }
 button.ghost { background: #e8eef6; color: var(--ink); }
+button:disabled { opacity: 0.5; cursor: default; }
 button.danger { background: var(--red); color: #fff; }
 button.danger:hover { background: #b91c1c; }
 a.btn {

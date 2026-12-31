@@ -164,6 +164,8 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) {
 		s.handleRestore(w, r)
 	case "clear":
 		s.handleClear(w, r)
+	case "protection":
+		s.handleProtection(w, r)
 	case "support":
 		s.handleSupport(w, r)
 	default:
@@ -322,6 +324,12 @@ func loadLang(ui, code string) (string, map[string]string) {
 		return m
 	}
 	if m := read("lang_" + code + ".json"); m != nil {
+		// English for texts that are not translated yet
+		for k, v := range read("lang_enu.json") {
+			if _, ok := m[k]; !ok {
+				m[k] = v
+			}
+		}
 		return code, m
 	}
 	if m := read("lang_ger.json"); m != nil {

@@ -148,6 +148,39 @@
         </div>
       </form>
     </section>
+    <section id="protect" hidden>
+      <h2 data-i18n="lang_section_protect">Schutz für Web Station und Reverse Proxy</h2>
+      <p class="howto-text" data-i18n="lang_protect_lead"></p>
+      <div class="protect-state">
+        <span id="protect-dot" class="protect-dot" aria-hidden="true"></span>
+        <div>
+          <strong id="protect-status" role="status"></strong>
+          <span id="protect-detail"></span>
+        </div>
+      </div>
+      <div id="protect-limit" class="protect-limit" hidden>
+        <meter id="protect-meter" min="0" max="100" high="80" optimum="0" aria-labelledby="protect-usage"></meter>
+        <span id="protect-usage"></span>
+      </div>
+      <p id="protect-warn" class="legacy-warn" role="status" hidden></p>
+      <div class="actions">
+        <button type="button" id="protect-on" data-i18n="lang_protect_on" hidden>Einschalten</button>
+        <button type="button" id="protect-confirm" data-i18n="lang_protect_confirm" hidden>Alles funktioniert</button>
+        <button type="button" id="protect-off" class="ghost" data-i18n="lang_protect_off" hidden>Ausschalten</button>
+        <span id="protect-notice" class="protect-notice" role="alert"></span>
+      </div>
+      <details class="protect-more">
+        <summary data-i18n="lang_protect_more">Gut zu wissen</summary>
+        <ul>
+          <li data-i18n="lang_protect_more_steps"></li>
+          <li data-i18n="lang_protect_more_allowed"></li>
+          <li data-i18n="lang_protect_more_limit"></li>
+          <li data-i18n="lang_protect_more_gaps"></li>
+          <li data-i18n="lang_protect_more_proxy"></li>
+          <li data-i18n="lang_protect_more_rescue"></li>
+        </ul>
+      </details>
+    </section>
     <section>
       <h2 data-i18n="lang_section_stats">Läufe</h2>
       <div class="chart-head">

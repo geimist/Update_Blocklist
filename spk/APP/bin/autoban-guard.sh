@@ -30,11 +30,15 @@ PROC="${AUTOBAN_PROC:-/proc}"
 CONF_D="${AUTOBAN_NGINX_CONF_D:-/usr/local/etc/nginx/conf.d}"
 RUN="${AUTOBAN_RUN:-/run}"
 NOTIFY="${AUTOBAN_NOTIFY:-/usr/syno/bin/synodsmnotify}"
+CURL="${AUTOBAN_CURL:-curl}"
 TICKS="${AUTOBAN_GUARD_TICKS:-0}"
 
 INTERVAL=60
-# After a restart the device always stays reachable without rules for this long.
-BOOT_DELAY=180
+# After a restart the device stays reachable without rules for this long. The
+# time starts when DSM answers, not when the system starts, because some devices
+# need many minutes to boot.
+BOOT_DELAY=300
+BOOTFILE="${PKG_VAR}/guard.boot" # boot id and uptime at which DSM answered first
 CONFIRM_SECONDS=300
 MAX_FAILS=3
 
@@ -90,6 +94,36 @@ uptime_s() {
     local up rest
     read -r up rest < "$PROC/uptime" || return 1
     printf '%s' "${up%%.*}"
+}
+
+boot_id() {
+    cat "$PROC/sys/kernel/random/boot_id" 2>/dev/null
+}
+
+# True once the login of DSM can work: nginx answers and has a service behind it.
+dsm_answers() {
+    local port code
+    port=$(sed -n 's/^[[:blank:]]*listen \([0-9]*\) default_server;.*/\1/p' /etc/nginx/nginx.conf 2>/dev/null | head -n 1)
+    code=$("$CURL" -s -m 5 -o /dev/null -w '%{http_code}' \
+        "http://127.0.0.1:${port:-5000}/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth" 2>/dev/null)
+    case "$code" in
+        [1-4][0-9][0-9]) return 0 ;;
+    esac
+    return 1
+}
+
+# Succeeds when DSM has been reachable for BOOT_DELAY since the last restart.
+boot_delay_over() {
+    local boot now id="" since=""
+    boot=$(boot_id)
+    now=$(uptime_s) || return 1
+    [ -n "$boot" ] || return 1
+    [ -f "$BOOTFILE" ] && read -r id since < "$BOOTFILE"
+    if [ "$id" != "$boot" ] || ! [[ "$since" =~ ^[0-9]{1,12}$ ]] || [ "$since" -gt "$now" ]; then
+        dsm_answers && printf '%s %s\n' "$boot" "$now" > "$BOOTFILE"
+        return 1
+    fi
+    [ $((now - since)) -ge "$BOOT_DELAY" ]
 }
 
 rules_present() {
@@ -175,7 +209,7 @@ still_pending() {
     local deadline boot now
     deadline=$(state_get nginx_deadline) && boot=$(state_get nginx_boot) && now=$(uptime_s) || return 1
     [[ "$deadline" =~ ^[0-9]{1,12}$ ]] && [[ "$now" =~ ^[0-9]+$ ]] || return 1
-    [ -n "$boot" ] && [ "$boot" = "$(cat "$PROC/sys/kernel/random/boot_id" 2>/dev/null)" ] || return 1
+    [ -n "$boot" ] && [ "$boot" = "$(boot_id)" ] || return 1
     local left=$((deadline - now))
     [ "$left" -gt 0 ] && [ "$left" -le "$CONFIRM_SECONDS" ] || return 1
     [ "$left" -ge "$wait_s" ] || wait_s=$left
@@ -211,8 +245,9 @@ check() {
 }
 
 tick() {
-    local state up
+    local state delay=0
     wait_s=$INTERVAL
+    boot_delay_over || delay=1
     if ! state=$(state_get nginx_state); then
         remove_rules "app.db not readable"
         return 0
@@ -226,8 +261,8 @@ tick() {
             fi
             ;;
         on)
-            up=$(uptime_s) || up=0
-            [ "$up" -ge "$BOOT_DELAY" ] || return 0
+            # Rules that are in place must still be checked, e.g. after an unblock.
+            [ "$delay" = 0 ] || [ -e "$RUN/autoban/list.conf" ] || return 0
             ;;
         *)
             remove_rules "turned off"

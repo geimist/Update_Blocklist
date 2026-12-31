@@ -25,5 +25,7 @@
 int nginx_guard_apply(const char *sqlite, const char *db, int now);
 int nginx_guard_remove(void);
 int nginx_guard_status(void);
+/* Prints how the rules treat one address: allowed, blocked or none. Changes nothing. */
+int nginx_guard_lookup(const char *sqlite, const char *db, const char *address);
 
 #endif

@@ -96,6 +96,7 @@ Alle ohne freie Argumente. Eine Sperrdatei verhindert parallele Läufe.
 | `nginx-check` | dasselbe für den Wächter: Entsperrungen und Zulassungen sofort, reine Zugänge höchstens alle 15 Minuten. Ohne Änderung nur der Selbsttest |
 | `nginx-remove` | alles entfernen, nginx neu laden |
 | `nginx-status` | letzten Stand ausgeben, ändert nichts |
+| `nginx-lookup ADRESSE` | `allowed`, `blocked` oder `none` für eine Adresse, ändert nichts. Einziges Verb mit Argument, es wird streng geprüft |
 
 Rückgabe: `0` aktiv, `3` aus mit `reason=…`, `4` hängt (`state=stuck`, siehe „Reload prüfen“), `1` interner Fehler. Dazu Zahl der Regeln, gemessener Aufwand und beide Grenzen.
 
@@ -183,7 +184,7 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 **So ist der Wächter umgesetzt** (`spk/APP/bin/autoban-guard.sh`)
 
 - Der Zeitplan startet ihn und startet ihn nach einem Absturz innerhalb von etwa 30 s neu.
-- **Nach einem Neustart des NAS wartet er, bis das Gerät 3 Minuten läuft.** So lange ist sicher keine Regel aktiv, der Neustart bleibt also ein verlässlicher Notausgang.
+- **Nach einem Neustart des NAS wartet er, bis DSM 5 Minuten lang erreichbar war.** Die Zeit zählt ab der ersten Antwort von DSM, nicht ab dem Systemstart, sonst bliebe bei langsamen Geräten nichts davon übrig. So lange ist sicher keine Regel aktiv, der Neustart bleibt also ein verlässlicher Notausgang.
 - Die Bestätigungsfrist zählt nach Betriebszeit und Boot-ID, nicht nach Uhrzeit. Uhr umstellen oder neu starten verlängert sie nicht.
 - Vorübergehende Gründe pausieren nur, etwa `autoblock_off` oder `list_empty`. Andere schalten die Funktion sofort oder nach 3 Fehlversuchen in Folge aus.
 - Lässt sich `app.db` nicht lesen, entfernt er die Regeln. Lässt sich „aus“ nicht speichern, schaltet er bis zum nächsten Start nichts mehr ein.
@@ -196,6 +197,14 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 
 - `too_slow`, `too_many_rules`, `list_rejected` und `self_test_failed` schalten die Funktion aus. Sonst würde der Probelauf jede Minute wiederholt.
 - Eine Prüfung ohne Änderung braucht auf x86 etwa 0,2 s CPU-Zeit. Für schwache Geräte prüfen, ob sie bei unveränderter Datenbank kürzer ausfallen kann.
+
+**Stand API und UI** (`spk/cmd/ab-api/protection.go`, Abschnitt `#protect` in `spk/APP/ui/`)
+
+- Aktion `protection`: `GET` liefert den tatsächlichen Zustand, `POST` nimmt `on`, `confirm` und `off`.
+- Einschalten wird abgelehnt, wenn der Wächter nicht läuft oder die automatische Blockierung aus ist.
+- Bestätigen geht nur innerhalb der Frist und nur, solange die Regeln wirklich aktiv sind.
+- Der Ablauf ist auf DSM 7.4.1 über die API als Paketbenutzer geprüft. Offen: Bedienung in der DSM-Oberfläche und auf DSM 6, dabei auch, ob die eigene Adresse richtig erkannt wird.
+- Texte gibt es auf Deutsch und Englisch. Fehlt eine Übersetzung, erscheint jetzt Englisch statt des Schlüssels. 18 Sprachen fehlen.
 
 ### Auswertung in der UI: Zugriffsversuche gesperrter Adressen
 
@@ -287,6 +296,8 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 - **Update bei aktivem Schutz (Nr. 12):** auf beiden bestanden, Regeln nach wenigen Sekunden von selbst wieder aktiv.
 - **Echte Deinstallation bei aktivem Schutz (Nr. 12):** auf DSM 7.4.1 bestanden, auf DSM 6 nur `preuninst`.
 - **Neustarts, beide:** mit aktivem Schutz (Webseiten sofort frei, Regeln nach knapp 4 Minuten zurück), während der Bestätigungsfrist (Nr. 8, Funktion aus) und mitten in einer Prüfung bestanden.
+- **Neue Wartezeit nach dem Neustart, DSM 7.4.1 mit 1.2.5.4:** erste Antwort von DSM nach 42 s, Regeln nach 344 s zurück, also gut 5 Minuten später. Webseiten und DSM bis dahin frei. Auf DSM 6 noch offen.
+- **Nach einem Absturz von nginx kann DSM selbst etwa 90 s fehlen, auch ohne AutoBan.** systemd beendet vor dem Neustart erst alle abhängigen Pakete, und `pkg-WebStation-fcgiwrap` ignoriert das Stoppsignal manchmal bis zum Timeout (einmal beobachtet auf DSM 7.4.1).
 - Offen: Reset (Nr. 5), Nr. 13, 14 und 18.
 
 ## Notausgang für Nutzer

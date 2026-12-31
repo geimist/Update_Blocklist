@@ -1106,6 +1106,18 @@ int nginx_guard_status(void)
     return installed ? NGX_ACTIVE : stuck ? NGX_STUCK : NGX_OFF;
 }
 
+int nginx_guard_lookup(const char *sqlite, const char *db, const char *address)
+{
+    struct net_list allow = {0}, deny = {0};
+    struct net a;
+    if (net_parse(address, &a) != 0 || read_db(sqlite, db, &allow, &deny) != NULL || add_local(&allow) != 0)
+        return 1;
+    net_sort_unique(&allow);
+    net_sort_unique(&deny);
+    puts(net_contains(&allow, &a) ? "allowed" : net_contains(&deny, &a) ? "blocked" : "none");
+    return 0;
+}
+
 int nginx_guard_apply(const char *sqlite, const char *db, int now)
 {
     struct net_list allow = {0}, deny = {0}, old_allow = {0}, old_deny = {0};

@@ -650,6 +650,193 @@ async function loadChart() {
   drawChart(points);
 }
 
+/* Protection of Web Station and the reverse proxy. Shows the real state, not the setting. */
+const PROTECT_REASONS = {
+  autoblock_off: "autoblock",
+  list_empty: "empty",
+  nginx_not_running: "nginx",
+  dsm_no_answer: "nginx",
+  shutting_down: "nginx",
+  nginx_config_broken: "config",
+  db_unreadable: "db",
+  allow_list_unreadable: "allow",
+  too_slow: "slow",
+  too_many_rules: "many",
+  not_confirmed: "unconfirmed",
+  no_nginx_hook: "unsupported",
+  self_test_failed: "test",
+  trial_failed: "test",
+  trial_wrong_answer: "test",
+  list_rejected: "test",
+  reload_failed: "test",
+};
+const PROTECT_DOTS = {
+  active: "good",
+  pending: "wait",
+  starting: "wait",
+  paused: "wait",
+  disabled: "bad",
+  stuck: "bad",
+};
+
+let protectInfo = null;
+let protectEnd = 0;
+let protectTimer = 0;
+let protectBusy = false;
+
+function fill(key, values) {
+  return Object.entries(values).reduce((text, [name, value]) => text.split(`{${name}}`).join(value), t(key));
+}
+
+function protectMs(us) {
+  const digits = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  if (us < 10) return "< " + (0.01).toLocaleString(undefined, digits);
+  return (us / 1000).toLocaleString(undefined, digits);
+}
+
+function protectReason(code) {
+  return fill("lang_protect_reason_" + (PROTECT_REASONS[code] || "other"), { code: code || "?" });
+}
+
+function protectLeft() {
+  return Math.max(0, Math.round((protectEnd - Date.now()) / 1000));
+}
+
+function protectDetail(p) {
+  if (p.status === "pending") {
+    if (p.active) {
+      const left = protectLeft();
+      const time = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+      return fill("lang_protect_detail_confirm", { time });
+    }
+    // "ok" or nothing: the guard has not checked yet
+    return PROTECT_REASONS[p.reason] ? protectReason(p.reason) : t("lang_protect_detail_wait");
+  }
+  if (p.status === "active") return p.checked ? fill("lang_protect_detail_active", { time: fmtTime(p.checked) }) : "";
+  if (p.status === "disabled") return protectReason(p.reason) + (p.off_at ? " (" + fmtTime(p.off_at) + ")" : "");
+  if (p.status === "paused") return protectReason(p.reason) + " " + t("lang_protect_detail_paused");
+  return t("lang_protect_detail_" + p.status);
+}
+
+function protectWarning(p) {
+  const off = p.status === "off" || p.status === "disabled";
+  if (!p.guard) return t("lang_protect_warn_guard");
+  if (off && !p.autoblock) return t("lang_protect_reason_autoblock");
+  if (off && p.client_state === "blocked") return fill("lang_protect_warn_blocked", { ip: p.client });
+  if (p.active && protectUsage(p) >= 80) return t("lang_protect_warn_limit");
+  return "";
+}
+
+function protectUsage(p) {
+  const rules = p.max_rules > 0 ? p.rules / p.max_rules : 0;
+  const cost = p.max_cost_us > 0 && p.cost_us > 0 ? p.cost_us / p.max_cost_us : 0;
+  return Math.min(100, Math.ceil(Math.max(rules, cost) * 100));
+}
+
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function drawProtect() {
+  const p = protectInfo;
+  const box = document.getElementById("protect");
+  box.hidden = !(p && p.available);
+  if (box.hidden) return;
+  const off = p.status === "off" || p.status === "disabled";
+  document.getElementById("protect-dot").className = "protect-dot " + (PROTECT_DOTS[p.status] || "");
+  setText("protect-status", t("lang_protect_status_" + (p.status === "pending" && p.active ? "confirm" : p.status)));
+  setText("protect-detail", protectDetail(p));
+  const limit = document.getElementById("protect-limit");
+  limit.hidden = !p.active;
+  if (p.active) {
+    const percent = protectUsage(p);
+    document.getElementById("protect-meter").value = percent;
+    setText("protect-usage", fill(p.cost_us < 0 ? "lang_protect_usage_rules" : "lang_protect_usage", {
+      rules: p.rules.toLocaleString(),
+      max_rules: p.max_rules.toLocaleString(),
+      cost: protectMs(p.cost_us),
+      max_cost: protectMs(p.max_cost_us),
+      percent,
+    }));
+  }
+  const warning = protectWarning(p);
+  const warn = document.getElementById("protect-warn");
+  warn.hidden = !warning;
+  setText("protect-warn", warning);
+  const on = document.getElementById("protect-on");
+  const confirmBtn = document.getElementById("protect-confirm");
+  const offBtn = document.getElementById("protect-off");
+  on.hidden = !off;
+  on.disabled = protectBusy || !p.guard || !p.autoblock;
+  confirmBtn.hidden = p.status !== "pending";
+  confirmBtn.disabled = protectBusy || !p.active || protectLeft() === 0;
+  offBtn.hidden = off;
+  offBtn.disabled = protectBusy;
+}
+
+function setProtect(p) {
+  protectInfo = p;
+  protectEnd = Date.now() + (p.remaining || 0) * 1000;
+  drawProtect();
+}
+
+async function loadProtect() {
+  clearTimeout(protectTimer);
+  let wait = 30000;
+  try {
+    const p = await api("protection");
+    // An answer from before a click would show the old state again.
+    if (!protectBusy) setProtect(p);
+    if (!p.available) return;
+    if (p.status === "pending") wait = 2000;
+    else if (p.status === "starting" || p.status === "stuck") wait = 10000;
+  } catch (err) {
+    /* DSM or nginx does not answer for a moment */
+  }
+  clearTimeout(protectTimer);
+  protectTimer = setTimeout(loadProtect, wait);
+}
+
+async function postProtect(what) {
+  protectBusy = true;
+  setText("protect-notice", "");
+  drawProtect();
+  try {
+    const p = await api("protection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ do: what }),
+    });
+    setProtect(p);
+  } catch (err) {
+    const texts = {
+      guard_missing: "lang_protect_warn_guard",
+      autoblock_off: "lang_protect_reason_autoblock",
+      not_active: "lang_protect_detail_wait",
+      not_pending: "lang_protect_reason_unconfirmed",
+    };
+    if (err.message !== "already_on") {
+      setText("protect-notice", texts[err.message] ? t(texts[err.message]) : t("lang_error") + ": " + err.message);
+    }
+  } finally {
+    protectBusy = false;
+    drawProtect();
+    loadProtect();
+  }
+}
+
+document.getElementById("protect-on").addEventListener("click", () => {
+  const p = protectInfo;
+  if (p.client_state === "blocked" && !confirm(fill("lang_protect_ask_blocked", { ip: p.client }))) return;
+  postProtect("on");
+});
+document.getElementById("protect-confirm").addEventListener("click", () => postProtect("confirm"));
+document.getElementById("protect-off").addEventListener("click", () => postProtect("off"));
+setInterval(() => {
+  if (protectInfo && protectInfo.status === "pending") drawProtect();
+}, 1000);
+
 let statusKey = "";
 let lastRunning = false;
 
@@ -707,6 +894,7 @@ async function refresh() {
   renderBackups(backups.slots);
   showLegacyTask(legacy);
   if (telemetry) renderWorks(telemetry);
+  loadProtect();
   await loadChart();
   await refreshStatus();
 }

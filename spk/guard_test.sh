@@ -19,13 +19,15 @@ if [ "$rc" = 0 ]; then touch "$T/conf.d/http.autoban.conf"; else rm -f "$T"/conf
 echo "reason=$reason"; exit "$rc"
 H
 printf '#!/bin/sh\necho "$@" >> "%s/notified"\n' "$T" > "$T/notify"
-chmod 755 "$T/helper" "$T/notify"
+printf '#!/bin/sh\necho x >> "%s/curls"; cat "%s/http"\n' "$T" "$T" > "$T/curl"
+chmod 755 "$T/helper" "$T/notify" "$T/curl"
 
 sql() { sqlite3 "$DB" "$1"; }
 # setup STATE ANSWER...
 setup() {
-    rm -rf "$T"/{calls,notified,remove_rc} "$T"/conf.d/* "$DB"; sqlite3 "$DB" < internal/appdb/schema.sql
+    rm -rf "$T"/{calls,notified,remove_rc,curls} "$T/run/autoban" "$T"/conf.d/* "$DB"; sqlite3 "$DB" < internal/appdb/schema.sql
     echo "1000.50 2000.00" > "$T/proc/uptime"; echo boot-a > "$T/proc/sys/kernel/random/boot_id"
+    echo 200 > "$T/http"; echo "boot-a 100" > "$T/var/guard.boot" # DSM has been answering for long
     [ -z "$1" ] || sql "INSERT INTO state VALUES('nginx_state','$1'),('nginx_deadline','1200'),('nginx_boot','boot-a');"
     shift; printf '%s\n' "$@" > "$T/answers"
 }
@@ -33,7 +35,7 @@ count() { cat "$2" 2>/dev/null | grep -c "$1"; }
 # go TICKS: result in R is "STATE REASON checks=N removes=N notified=N rules=N", "-" = not set
 go() {
     AUTOBAN_ROOT=$T AUTOBAN_HELPER=$T/helper AUTOBAN_PROC=$T/proc AUTOBAN_NGINX_CONF_D=$T/conf.d AUTOBAN_RUN=$T/run \
-        AUTOBAN_NOTIFY=$T/notify AUTOBAN_GUARD_TICKS=$1 bash APP/bin/autoban-guard.sh > "$T/out" 2>&1
+        AUTOBAN_NOTIFY=$T/notify AUTOBAN_CURL=$T/curl AUTOBAN_GUARD_TICKS=$1 bash APP/bin/autoban-guard.sh > "$T/out" 2>&1
     local s="" r=""
     if [ -f "$DB" ]; then
         s=$(sql "SELECT value FROM state WHERE key='nginx_state'" 2>/dev/null)
@@ -49,7 +51,19 @@ rules() { touch "$T/conf.d/http.autoban.conf"; }
 setup "" "0 ok";                           go 2; t "never turned on: does nothing" "- - checks=0 removes=0 notified=0 rules=0"
 setup off "0 ok"; rules;                   go 2; t "off: takes leftover rules away" "off - checks=0 removes=1 notified=0 rules=0"
 setup on "0 ok";                           go 3; t "on" "on - checks=3 removes=0 notified=0 rules=1"
-setup on "0 ok"; echo "60.1 1" > "$T/proc/uptime"; go 2; t "on, just booted: waits" "on - checks=0 removes=0 notified=0 rules=0"
+W="on - checks=0 removes=0 notified=0 rules=0"; A="on - checks=1 removes=0 notified=0 rules=1"
+up() { echo "$1.0 1" > "$T/proc/uptime"; }
+setup on "0 ok"; rm "$T/var/guard.boot"; echo 000 > "$T/http"
+go 1;                                      t "restart: nginx does not answer yet" "$W"
+up 2000; echo 502 > "$T/http"; go 1;       t "slow restart: DSM is not ready yet" "$W"
+up 2100; echo 200 > "$T/http"; go 1;       t "slow restart: DSM answers, the time starts now" "$W"
+up 2399; go 1;                             t "slow restart: 299 s later" "$W"
+up 2400; go 1;                             t "slow restart: 300 s later" "$A"
+[ "$(grep -c . "$T/curls")" = 3 ] && echo "ok    asks only until DSM answered" || { echo "FAIL  asked $(grep -c . "$T/curls") times"; fail=$((fail + 1)); }
+setup on "0 ok"; echo "boot-old 100" > "$T/var/guard.boot"; go 1; t "time of an earlier start does not count" "$W"
+setup on "0 ok"; echo "boot-a x" > "$T/var/guard.boot"; go 1; t "broken file: waits again" "$W"
+setup on "0 ok"; rm "$T/var/guard.boot"; mkdir -p "$T/run/autoban"; touch "$T/run/autoban/list.conf"; go 1; t "rules in place are checked in any case" "$A"
+setup off "0 ok"; rm "$T/var/guard.boot"; go 1; R=$(cat "$T/var/guard.boot"); t "time runs while the protection is off" "boot-a 1000"
 setup pending "0 ok";                      go 2; t "pending, in time" "pending - checks=2 removes=0 notified=0 rules=1"
 setup pending "0 ok"; rules; echo "1200.0 1" > "$T/proc/uptime"; go 2; t "pending, time is up" "off not_confirmed checks=0 removes=1 notified=1 rules=0"
 setup pending "0 ok"; rules; echo boot-b > "$T/proc/sys/kernel/random/boot_id"; go 2; t "pending, restarted" "off not_confirmed checks=0 removes=1 notified=1 rules=0"
@@ -83,7 +97,7 @@ done
 # signal, wake-up and single instance
 if [ -d /proc/self ]; then
     setup on "0 ok"
-    run() { AUTOBAN_ROOT=$T AUTOBAN_HELPER=$T/helper AUTOBAN_PROC=$T/proc AUTOBAN_NGINX_CONF_D=$T/conf.d AUTOBAN_RUN=$T/run AUTOBAN_NOTIFY=$T/notify bash APP/bin/autoban-guard.sh > "$T/out" 2>&1; }
+    run() { AUTOBAN_ROOT=$T AUTOBAN_HELPER=$T/helper AUTOBAN_PROC=$T/proc AUTOBAN_NGINX_CONF_D=$T/conf.d AUTOBAN_RUN=$T/run AUTOBAN_NOTIFY=$T/notify AUTOBAN_CURL=$T/curl bash APP/bin/autoban-guard.sh > "$T/out" 2>&1; }
     run & sleep 1; run; R=$?; t "second instance ends" "0"
     touch "$T/var/guard.reload"; sleep 4; R=$(grep -c check "$T/calls"); t "guard.reload wakes it up" "2"
     kill "$(cat "$T/var/guard.pid")"; sleep 1; R="$(find "$T/var/guard.pid" "$T/conf.d" -type f 2>/dev/null)"; t "signal: ends, rules stay for the stop script" "$T/conf.d/http.autoban.conf"
