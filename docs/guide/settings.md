@@ -46,6 +46,10 @@ The chart shows the total number of blocked addresses, the size of the list and 
 
 ![Chart and table of recent runs](/img/runs-en.png)
 
+## Protecting websites {#web-protection}
+
+Only on NAS devices with DSM 6 and 7: Under **Protection for Web Station and the reverse proxy**, you also apply the block list to your websites and to containers behind the reverse proxy. **Connection attempts from blocked addresses** can count how often blocked addresses try to reach you. Both are off by default. [How it works](/guide/web-protection)
+
 ## Backups {#backups}
 
 Before each import, AutoBan backs up the block list. Backups from different points in time are available, from the original state before the first import to the last hour. Select one and click **Restore**. This replaces the current block list.

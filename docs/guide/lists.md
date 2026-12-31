@@ -92,4 +92,5 @@ Addresses imported earlier disappear when they expire. If you want a small list 
 
 - **Traveling:** Allow your destination in the firewall before you leave, or connect through a VPN to your home network.
 - **Let's Encrypt:** Certificates are checked from various countries over port 80. If renewal fails, allow port 80 for all countries while it runs.
+- **Protection for websites:** A short list also keeps your web server fast. With very long lists, the [protection for websites](/guide/web-protection#limit) uses only some of the addresses on slow devices.
 - **No complete protection:** Attackers can use addresses in your own country. That is exactly where the block list helps.

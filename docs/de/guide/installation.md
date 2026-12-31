@@ -25,7 +25,7 @@ Das Ergebnis steht unter **Läufe**. Auch in DSM siehst du die importierten Adre
 Lass an derselben Stelle in DSM **Automatische Blockierung aktivieren** eingeschaltet. AutoBan deckt bekannte Angreifer ab, die Sperre von DSM alle, die noch auf keiner Liste stehen.
 :::
 
-## Eigene Adresse freigeben
+## Eigene Adresse freigeben {#allow-your-address}
 
 Bevor du dich auf Sperrlisten verlässt, trage dein Heimnetz in DSM als zugelassen ein. Zugelassene Adressen ändert AutoBan nicht.
 

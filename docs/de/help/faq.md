@@ -28,6 +28,8 @@ Ja, auf Synology Routern mit SRM ab 1.2. Lies dazu bitte die [Empfehlungen für 
 
 Verbinde dich über eine andere Adresse, zum Beispiel über das Mobilfunknetz oder aus deinem Heimnetz. Öffne dann in DSM **Systemsteuerung → Sicherheit → Schutz**, entferne deine Adresse aus der Blockierliste und trage sie als zugelassen ein.
 
+Erreichst du DSM, aber deine Webseiten nicht mehr, hilft [dieser Abschnitt](/de/guide/web-protection#locked-out).
+
 ### Jemand anderes kommt nicht mehr durch
 
 Suche die Adresse in der Blockierliste von DSM und trage sie als zugelassen ein. Zugelassene Adressen ändert AutoBan nicht. Betroffene können sich auch beim Betreiber der Liste austragen lassen, zum Beispiel bei [blocklist.de](https://www.blocklist.de/de/delist.html).
@@ -52,6 +54,14 @@ Prüfe im Protokoll, ob die Quelle geladen wurde. Falls ja, sieh dir die Liste s
 ### Der GeoIP-Filter wirkt nicht
 
 Steht im Protokoll `GeoIP unavailable, filter off`, fehlen die Länderdaten des Systems oder Python. AutoBan importiert dann die ganze Liste. Auch Adressen, die vor dem Einschalten des Filters importiert wurden, bleiben bis zu ihrem Ablauf stehen.
+
+### Eine gesperrte Adresse erreicht trotzdem meine Webseite
+
+DSM wendet die Blockliste nicht auf Web Station und den Reverse Proxy an. Schalte in AutoBan den [Schutz für Webseiten](/de/guide/web-protection) ein. Container, die du über ihren eigenen Port öffnest, erfasst auch er nicht.
+
+### Der Schutz für Webseiten ist eingeschränkt oder aus
+
+Den Grund zeigt AutoBan ganz oben an. **Eingeschränkt** heißt, dass die Liste für dein Gerät zu lang ist oder das NAS gerade stark beschäftigt war. AutoBan versucht es von selbst wieder mit allen Adressen. Hat AutoBan den Schutz ganz **ausgeschaltet**, behebe die Ursache und schalte ihn wieder ein. Die Blockliste von DSM wirkt in beiden Fällen unverändert weiter.
 
 ### DSM meldet ein ungültiges Dateiformat
 

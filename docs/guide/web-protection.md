@@ -1,0 +1,87 @@
+# Protecting websites
+
+DSM does not apply its block list to Web Station and the reverse proxy. Blocked addresses can still reach websites and containers there. AutoBan can close this gap if you want: blocked addresses then get nothing but an error page (403).
+
+The protection is off by default. It is available for NAS devices with DSM 6 and 7, not for routers with SRM.
+
+![The protection is active](/img/protect-en.png)
+
+## Turning it on {#turn-on}
+
+1. If you have a fixed address of your own, [add it to the allow list](/guide/installation#allow-your-address) in DSM.
+2. In AutoBan, go to **Protection for Web Station and the reverse proxy** and click **Turn on**. AutoBan first tests the rules separately from the running web server.
+3. Open your websites and check that everything works as usual.
+4. Click **Everything works** within 5 minutes. Without your confirmation, AutoBan turns the protection off again.
+
+You only confirm when turning it on, not after a restart or when lists change.
+
+## How the protection behaves {#behavior}
+
+**Direct access to DSM stays open.** The rules do not apply to the DSM port. DSM itself checks the block list there, as before. If you open DSM through your own reverse proxy entry, the block list applies on that path too.
+
+**Local networks and allowed addresses always get through.** Private networks, your own IPv6 network and DSM's allow list take precedence over every block.
+
+**When in doubt, no protection.** Every minute, AutoBan checks that DSM and the websites answer correctly. If something is wrong, it removes the rules rather than locking you out.
+
+| What happens | When the protection reacts |
+|---|---|
+| You unblock or allow an address in DSM | after about one minute |
+| New blocks are added | after about 15 minutes at the latest |
+| The NAS restarts | The rules only return once DSM has been reachable for 5 minutes. |
+| You turn off auto block in DSM | The protection pauses after about one minute and returns by itself when you turn auto block back on. |
+| The self-test fails | AutoBan turns the protection off and notifies you through DSM. |
+
+If the protection is missing or limited, AutoBan says so at the very top. If this lasts longer than two hours, you also receive a DSM notification.
+
+## Large lists {#limit}
+
+The web server goes through all rules for every request. How many it can take depends on the device. AutoBan measures this and allows at most 1 millisecond of extra time per request and at most 500,000 rules.
+
+1. First, AutoBan combines neighboring addresses into networks. No block is lost in the process, and no additional address is blocked.
+2. If that is not enough, it uses only some of the addresses for the web server. Addresses that DSM has blocked itself come first, followed by large networks.
+3. After about an hour, AutoBan tries all addresses again. Often the NAS was just busy.
+
+**DSM's block list always stays complete.** Only the rules for the web server are shortened. If the protection stays limited, [keep the list smaller](/guide/lists#keep-it-small).
+
+## What stays unprotected {#gaps}
+
+| Access | Why | What you can do |
+|---|---|---|
+| Containers on their own port | The request bypasses the reverse proxy. | Create a reverse proxy entry, and don't forward the container's port on your router. |
+| Third-party packages on their own port | Many of them don't check DSM's block list. | Connect through a VPN, or use the reverse proxy if the package supports it. |
+| Entries with an access control profile | The profile replaces AutoBan's rules. | Allow only addresses you know in the profile. |
+| QuickConnect relay | Your NAS does not see the real address. | Turn off DSM access through QuickConnect if you don't need it. |
+| A proxy or CDN on another device | Your NAS often sees only the proxy's address. | Block attackers on the proxy. |
+
+::: warning Firewall and Docker
+Docker creates its own firewall rules. According to [Docker](https://docs.docker.com/engine/network/packet-filtering-firewalls/), published ports can therefore stay reachable although another firewall rule blocks them. For containers, don't rely on DSM's firewall alone.
+:::
+
+## You can no longer open your websites {#locked-out}
+
+1. Open DSM through the DSM port, for example `https://192.168.1.10:5001`. When you are away from home, a VPN helps.
+2. Turn the protection off in AutoBan, or unblock your address in DSM.
+3. If that is not possible, restart the NAS. After that, the rules do not apply for at least 5 minutes, which gives you time to turn the protection off.
+
+## Counting connection attempts {#attempts}
+
+AutoBan can count how often blocked addresses try to connect to your NAS. This works without the protection too, and shows you whether it is worth it for you. Turn on counting under **Connection attempts from blocked addresses**.
+
+![Chart of the connection attempts](/img/hits-en.png)
+
+- **Websites, rejected:** The protection prevented the access.
+- **Websites, unprotected:** The protection was off, or the address was among those left out.
+- **Other ports:** everything else, such as DSM, SSH or mail, even if no service is running there. AutoBan cannot tell whether DSM rejected the access.
+
+AutoBan counts every new connection, not every page. It only stores totals per hour and no IP addresses. Access through the QuickConnect relay or an upstream proxy is missing.
+
+## For the curious {#technical-details}
+
+::: details Technical details
+- AutoBan places the files `http.autoban.conf` and `dsm.autoban.conf` in `/usr/local/etc/nginx/conf.d`. The second one exempts the DSM interface.
+- The rules themselves are in `/run/autoban/list.conf`, which is in memory. The web server therefore always starts without them after a restart, even if AutoBan no longer starts.
+- Every new list first runs in a separate, short-lived nginx. There AutoBan checks the syntax, the effect and the extra time.
+- The only source is DSM's block list. AutoBan only reads it for this.
+- When you stop or uninstall the package, AutoBan removes all rules.
+- Rejected requests are logged in `/var/log/nginx/error.log`.
+:::

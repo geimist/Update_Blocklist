@@ -46,6 +46,10 @@ Das Diagramm zeigt für jeden Tag die Gesamtzahl der gesperrten Adressen, die Gr
 
 ![Diagramm und Tabelle der letzten Läufe](/img/runs-de.png)
 
+## Webseiten schützen {#web-protection}
+
+Nur auf NAS mit DSM 6 und 7: Unter **Schutz für Web Station und Reverse Proxy** wendest du die Blockliste auch auf deine Webseiten und Container hinter dem Reverse Proxy an. **Zugriffsversuche gesperrter Adressen** zählt auf Wunsch mit, wie oft gesperrte Adressen es bei dir versuchen. Beides ist ab Werk aus. [So funktioniert es](/de/guide/web-protection)
+
 ## Sicherungen {#backups}
 
 Vor jedem Import sichert AutoBan die Blockliste. Es gibt Sicherungen von verschiedenen Zeitpunkten, vom Ausgangszustand vor dem ersten Import bis zur letzten Stunde. Wähle eine aus und klicke auf **Wiederherstellen**. Die aktuelle Blockliste wird dabei ersetzt.

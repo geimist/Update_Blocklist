@@ -92,4 +92,5 @@ Früher importierte Adressen verschwinden, sobald sie ablaufen. Soll die Liste s
 
 - **Auf Reisen:** Gib dein Reiseland vor der Abfahrt in der Firewall frei oder verbinde dich per VPN mit deinem Heimnetz.
 - **Let's Encrypt:** Zertifikate werden aus verschiedenen Ländern über Port 80 geprüft. Schlägt die Verlängerung fehl, gib Port 80 dafür vorübergehend für alle Länder frei.
+- **Schutz für Webseiten:** Eine kurze Liste hält auch deinen Webserver schnell. Bei sehr langen Listen nutzt der [Schutz für Webseiten](/de/guide/web-protection#limit) auf langsamen Geräten nur einen Teil der Adressen.
 - **Kein vollständiger Schutz:** Angreifer können auch Adressen aus deinem Land nutzen. Genau dort hilft die Blockliste.

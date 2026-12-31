@@ -25,7 +25,7 @@ The result appears under **Runs**. You can see the imported addresses in DSM as 
 Leave **Enable auto block** turned on in the same place in DSM. AutoBan covers known attackers, and DSM's own block covers those who are not on any list yet.
 :::
 
-## Allow your own address
+## Allow your own address {#allow-your-address}
 
 Before you rely on block lists, add your home network to the allow list in DSM. AutoBan does not change allowed addresses.
 

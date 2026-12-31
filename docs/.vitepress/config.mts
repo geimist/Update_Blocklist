@@ -2,18 +2,18 @@ import { defineConfig, type DefaultTheme } from 'vitepress'
 import { base, repo, siteUrl } from './site'
 
 type Labels = Record<
-  | 'guide' | 'start' | 'download' | 'installation' | 'usage' | 'settings' | 'lists' | 'router'
+  | 'guide' | 'start' | 'download' | 'installation' | 'usage' | 'settings' | 'lists' | 'websites' | 'router'
   | 'security' | 'limits' | 'help' | 'faq' | 'changelog' | 'issues', string>
 
 const en: Labels = {
   guide: 'Guide', start: 'Getting started', download: 'Download', installation: 'Installation and updates',
-  usage: 'Using AutoBan', settings: 'Settings', lists: 'Choosing block lists', router: 'AutoBan on a router (SRM)',
+  usage: 'Using AutoBan', settings: 'Settings', lists: 'Choosing block lists', websites: 'Protecting websites', router: 'AutoBan on a router (SRM)',
   security: 'Security', limits: 'What AutoBan protects', help: 'Help', faq: 'FAQ and troubleshooting',
   changelog: 'Changelog', issues: 'Report a problem'
 }
 const de: Labels = {
   guide: 'Anleitung', start: 'Einstieg', download: 'Download', installation: 'Installation und Update',
-  usage: 'Nutzung', settings: 'Einstellungen', lists: 'Sperrlisten auswählen', router: 'AutoBan auf dem Router (SRM)',
+  usage: 'Nutzung', settings: 'Einstellungen', lists: 'Sperrlisten auswählen', websites: 'Webseiten schützen', router: 'AutoBan auf dem Router (SRM)',
   security: 'Sicherheit', limits: 'Was AutoBan schützt', help: 'Hilfe', faq: 'Fragen und Fehlersuche',
   changelog: 'Änderungsprotokoll', issues: 'Problem melden'
 }
@@ -33,6 +33,7 @@ const sidebar = (p: string, l: Labels, routerAnchor: string): DefaultTheme.Sideb
   { text: l.usage, items: [
     { text: l.settings, link: `${p}/guide/settings` },
     { text: l.lists, link: `${p}/guide/lists` },
+    { text: l.websites, link: `${p}/guide/web-protection` },
     { text: l.router, link: `${p}/guide/settings#${routerAnchor}` }
   ] },
   { text: l.security, items: [{ text: l.limits, link: `${p}/security` }] },
