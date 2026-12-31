@@ -1,0 +1,27 @@
+/*
+ * Applies the DSM block list to Web Station and the reverse proxy through nginx.
+ *
+ * Top rule: nobody may lose access to the device. Whenever something fails or
+ * is unclear, the extra protection is dropped, never the access.
+ *
+ *   conf.d/dsm.autoban.conf    "allow all;" keeps the DSM interface out of it
+ *   conf.d/http.autoban.conf   only includes the folder /run/autoban
+ *   /run/autoban/list.conf     the rules. /run is empty after a restart, so
+ *                              nginx always boots without them.
+ *
+ * Exit codes: 0 = protection is active, 3 = it is off (see "reason"),
+ * 1 = internal error.
+ */
+#ifndef AUTOBAN_NGINX_GUARD_H
+#define AUTOBAN_NGINX_GUARD_H
+
+#define NGX_ACTIVE 0
+#define NGX_OFF 3
+
+/* now = 1 applies every change at once. Otherwise lists that only grew are
+ * applied at most every 15 minutes, and everything else at once. */
+int nginx_guard_apply(const char *sqlite, const char *db, int now);
+int nginx_guard_remove(void);
+int nginx_guard_status(void);
+
+#endif

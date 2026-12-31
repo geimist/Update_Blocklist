@@ -23,6 +23,8 @@ cd spk && ../.tools/go/bin/go test ./internal/backup -run TestRotateCascade
 # Self-tests of the C helper (run in spk/helper/, exit 0 = ok)
 cc -Wall addr_selftest.c -o /tmp/addr_selftest && /tmp/addr_selftest
 cc -Wall legacy_selftest.c legacy_task.c -o /tmp/legacy_selftest && /tmp/legacy_selftest
+cc -Wall net_rules_selftest.c net_rules.c -o /tmp/net_rules_selftest && /tmp/net_rules_selftest
+# nginx_guard_test.sh: emergency tests of the nginx verbs, only on a DSM test device (kills nginx)
 
 # Lint the shell scripts
 shellcheck -S warning update_blocklist.sh spk/update_blocklist.sh

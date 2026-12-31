@@ -24,6 +24,7 @@
 
 #include "addr.h"
 #include "legacy_task.h"
+#include "nginx_guard.h"
 
 #define PROD_DB "/etc/synoautoblock.db"
 #define PROD_BACKUP "/var/packages/AutoBan/var/db_backups"
@@ -52,7 +53,7 @@ static void die_errno(const char *msg)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: ab-helper {ensure-schema|count|export-deny|export-rows|delete-expired UNIX|insert-batch FILE RECORD EXPIRE DENY TYPE [META]|apply-batch DELETE RENEW INSERT RECORD EXPIRE DENY TYPE [META]|clear-blocklist|backup|restore SLOT|list-backups|export-db|legacy-task|ensure-var-link}\n");
+    fprintf(stderr, "usage: ab-helper {ensure-schema|count|export-deny|export-rows|delete-expired UNIX|insert-batch FILE RECORD EXPIRE DENY TYPE [META]|apply-batch DELETE RENEW INSERT RECORD EXPIRE DENY TYPE [META]|clear-blocklist|backup|restore SLOT|list-backups|export-db|legacy-task|ensure-var-link|nginx-apply|nginx-check|nginx-remove|nginx-status}\n");
 }
 
 static int parse_i64(const char *s, long long *out)
@@ -971,7 +972,15 @@ int main(int argc, char **argv)
         cmd_var_link();
         return 0;
     }
+    if (strcmp(argv[i], "nginx-remove") == 0 && i + 1 == argc)
+        return nginx_guard_remove();
+    if (strcmp(argv[i], "nginx-status") == 0 && i + 1 == argc)
+        return nginx_guard_status();
     find_sqlite();
+    if (strcmp(argv[i], "nginx-apply") == 0 && i + 1 == argc)
+        return nginx_guard_apply(sqlite_bin, db_path, 1);
+    if (strcmp(argv[i], "nginx-check") == 0 && i + 1 == argc)
+        return nginx_guard_apply(sqlite_bin, db_path, 0);
     if (strcmp(argv[i], "ensure-schema") == 0 && i + 1 == argc)
         cmd_ensure();
     else if (strcmp(argv[i], "count") == 0 && i + 1 == argc)

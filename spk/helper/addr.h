@@ -242,7 +242,7 @@ static void addr_v6_std(const unsigned int g[8], char *dst, size_t n)
 }
 
 /* Fills the IP column and IPStd. Returns 0 when the text is not one host address. */
-static int addr_canonical(const char *s, char *ip, size_t ip_n, char *std, size_t std_n)
+__attribute__((unused)) static int addr_canonical(const char *s, char *ip, size_t ip_n, char *std, size_t std_n)
 {
     unsigned char o[4];
     unsigned int g[8];

@@ -1,0 +1,114 @@
+#!/bin/bash
+# Emergency tests for the nginx verbs of ab-helper. ONLY FOR TEST DEVICES:
+# kills nginx, breaks its config and turns auto block off for a moment.
+# Every change is undone at the end.
+#
+#   nginx_guard_test.sh HELPER HELPER_LOW_RULES HELPER_LOW_COST
+#
+# HELPER_LOW_RULES is built with -DMAX_RULES=100, HELPER_LOW_COST with
+# -DMAX_COST_US=-1. "ok" always includes that the DSM interface answers.
+H=$1 HR=$2 HC=$3
+DB=/etc/synoautoblock.db
+D=/usr/local/etc/nginx/conf.d
+BAD=$D/http.zz-autoban-test.conf
+BLOCKED=203.0.113.9
+PORT=$(sed -n 's/^[[:blank:]]*listen \([0-9]*\) default_server;.*/\1/p' /etc/nginx/nginx.conf | head -n 1)
+fail=0
+
+[ "$(id -u)" = 0 ] && [ -x "$H" ] && [ -x "$HR" ] && [ -x "$HC" ] || { echo "usage: see the header"; exit 2; }
+[ -e $D/http.autoban.conf ] && { echo "protection is active, turn it off first"; exit 2; }
+
+sql() { sqlite3 -cmd '.timeout 10000' $DB "$1"; }
+code() { curl -s -m 5 -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $1" "http://127.0.0.1:$2"; }
+web() { code "$1" 80/webdefault/images/logo.jpg; }
+dsm() { code $BLOCKED "$PORT/"; }
+row() { sql "INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IPStd,Type,Meta) VALUES('$1',1,$2,$3,'test',$4,'$5');"; }
+unrow() { sql "DELETE FROM AutoBlockIP WHERE IPStd='test';"; }
+autoblock() { /usr/syno/bin/synowebapi --exec api=SYNO.Core.Security.AutoBlock method=set version=1 enable=$1 attempts=10 within_mins=5 expire_day=0 >/dev/null 2>&1; }
+up() { for _ in $(seq 50); do [ "$(dsm)" = 200 ] && return 0; sleep 0.2; done; return 1; }
+clean() { ! ls $D/*autoban.conf $D/autoban.tmp /run/autoban /var/tmp/nginx/autoban-trial >/dev/null 2>&1; }
+finish() {
+    rm -f $BAD
+    unrow
+    [ -n "$AB_OFF" ] && autoblock true
+    grep -q " /run/autoban " /proc/mounts && umount /run/autoban
+    "$H" nginx-remove >/dev/null 2>&1
+}
+trap finish EXIT
+trap 'exit 1' INT TERM HUP
+
+# run HELPER VERB, sets REASON and RC
+go() { local out; out=$("$1" "$2" 2>/tmp/ab-test-err); RC=$?; REASON=$(sed -n 's/^reason=//p' <<< "$out"); }
+# t NAME EXPECTED ACTUAL
+t() {
+    local d; d=$(dsm)
+    if [ "$2" = "$3" ] && [ "$d" = 200 ]; then
+        echo "ok    $1"
+    else
+        echo "FAIL  $1: expected '$2', got '$3', DSM $d"; tail -n 3 /tmp/ab-test-err; fail=$((fail + 1))
+    fi
+}
+
+[ "$(dsm)" = 200 ] || { echo "DSM does not answer on port $PORT"; exit 2; }
+row $BLOCKED 0 1 0 ''
+
+go "$H" nginx-apply;                              t "apply" "0 ok 403 200" "$RC $REASON $(web $BLOCKED) $(web 198.18.0.7)"
+sql "DELETE FROM AutoBlockIP WHERE IP='$BLOCKED'"
+go "$H" nginx-check;                              t "unblocked address is free at once" "0 ok 200" "$RC $REASON $(web $BLOCKED)"
+row $BLOCKED 0 1 0 ''
+go "$H" nginx-check;                              t "new block waits (15 minutes)" "0 ok 200" "$RC $REASON $(web $BLOCKED)"
+go "$H" nginx-apply;                              t "apply does not wait" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
+row 203.0.113.0 0 0 3 255.255.255.0
+go "$H" nginx-check;                              t "allowed network wins at once" "0 ok 200" "$RC $REASON $(web $BLOCKED)"
+sql "DELETE FROM AutoBlockIP WHERE IP='203.0.113.0'"; row 203.0.113.5 0 0 2 203.0.113.12
+go "$H" nginx-apply;                              t "allowed range wins" "0 ok 200" "$RC $REASON $(web $BLOCKED)"
+row 203.0.113.77 0 0 1 ''
+go "$H" nginx-check;                              t "unknown allow entry turns it off" "3 allow_list_unreadable yes" "$RC $REASON $(clean && echo yes)"
+unrow; row $BLOCKED 0 1 0 ''
+
+go "$H" nginx-apply
+AB_OFF=1; autoblock false
+go "$H" nginx-check;                              t "auto block turned off" "3 autoblock_off 200 yes" "$RC $REASON $(web $BLOCKED) $(clean && echo yes)"
+autoblock true; AB_OFF=
+go "$H" nginx-check;                              t "auto block back on" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
+
+kill -9 "$(cat /run/nginx.pid)"; sleep 1; up;     t "nginx killed, comes back with the rules" "403" "$(web $BLOCKED)"
+echo 'deny broken' >> /run/autoban/list.conf
+killall -9 nginx; sleep 2
+go "$H" nginx-check; up;                          t "nginx killed and list damaged" "yes" "$(clean && echo yes)"
+go "$H" nginx-apply;                              t "apply after that" "0 ok" "$RC $REASON"
+
+echo 'broken' > $BAD
+row 203.0.113.10 0 1 0 ''
+go "$H" nginx-apply;                              t "somebody else's broken file" "3 nginx_config_broken yes" "$RC $REASON $(clean && echo yes)"
+rm -f $BAD
+go "$H" nginx-apply;                              t "file repaired" "0 ok" "$RC $REASON"
+
+go "$HR" nginx-apply;                             t "fixed limit" "3 too_many_rules yes" "$RC $REASON $(clean && echo yes)"
+go "$HC" nginx-apply;                             t "measured limit" "3 too_slow yes" "$RC $REASON $(clean && echo yes)"
+
+mkdir -p /run/autoban && mount -t tmpfs -o size=64k tmpfs /run/autoban
+go "$H" nginx-apply;                              t "no space left" "3 write_failed" "$RC $REASON"
+umount /run/autoban; rmdir /run/autoban 2>/dev/null
+
+sqlite3 $DB "BEGIN EXCLUSIVE; SELECT 1;" ".shell sleep 3" "COMMIT;" >/dev/null &
+go "$H" nginx-apply; wait $!;                     t "database busy for 3 s" "0 ok" "$RC $REASON"
+
+# kill the helper at different moments, nginx must always be able to start
+bad=0
+for ms in 0.02 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.2; do
+    "$H" nginx-remove >/dev/null 2>&1
+    "$H" nginx-apply >/dev/null 2>&1 & p=$!
+    sleep $ms; kill -9 $p 2>/dev/null; wait $p 2>/dev/null
+    nginx -t -q -c /etc/nginx/nginx.conf >/dev/null 2>&1 || bad=$((bad + 1))
+    [ -e $D/http.autoban.conf ] && [ ! -e $D/dsm.autoban.conf ] && bad=$((bad + 100))
+done
+sleep 1
+t "helper killed 12 times, config stays valid" "0 0" "$bad $(ps -ef | grep -c '[a]utoban-trial')"
+go "$H" nginx-apply;                              t "apply after that" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
+for _ in 1 2 3; do "$H" nginx-apply >/dev/null 2>&1 & done; wait
+go "$H" nginx-status;                             t "three runs at once" "0 ok" "$RC $REASON"
+
+go "$H" nginx-remove;                             t "remove" "0 removed 200 yes" "$RC $REASON $(web $BLOCKED) $(clean && echo yes)"
+echo "failed: $fail"
+exit $fail

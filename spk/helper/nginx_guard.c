@@ -1,0 +1,1015 @@
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <ifaddrs.h>
+#include <limits.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/un.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "net_rules.h"
+#include "nginx_guard.h"
+
+#define CONF_D "/usr/local/etc/nginx/conf.d"
+#define CONF_HTTP CONF_D "/http.autoban.conf"
+#define CONF_DSM CONF_D "/dsm.autoban.conf"
+#define CONF_TMP CONF_D "/autoban.tmp" /* not matched by any include */
+#define RUN_DIR "/run/autoban"
+#define LIST RUN_DIR "/list.conf"
+#define LIST_NEW RUN_DIR "/list.new"
+#define LIST_PREV RUN_DIR "/list.prev"
+#define LOCK_FILE "/run/autoban.lock"
+#define STATUS_FILE "/run/autoban.status"
+#define NGINX_PID "/run/nginx.pid"
+#define SYNOINFO "/etc/synoinfo.conf"
+/* The AppArmor profile lets nginx write here. */
+#define TRIAL_PARENT "/var/tmp/nginx"
+#define TRIAL TRIAL_PARENT "/autoban-trial"
+
+/* nginx_guard_test.sh uses builds with low limits */
+#ifndef MAX_RULES
+#define MAX_RULES 500000L
+#endif
+#ifndef MAX_COST_US
+#define MAX_COST_US 1000L
+#endif
+#define THROTTLE_S (15 * 60)
+/* Addresses for the self-test. TEST_BLOCKED is reserved for documentation. */
+#define TEST_BLOCKED "192.0.2.1"
+#define TEST_LAN "192.168.0.1"
+#define TEST_PATH "/webdefault/images/logo.jpg"
+
+static long st_rules, st_skipped, st_cost = -1;
+static char main_conf[PATH_MAX];
+static char nginx_bin[64];
+
+/* ---- small helpers ---------------------------------------------------- */
+
+static void note(const char *fmt, ...)
+{
+    va_list ap;
+    fputs("ab-helper: nginx: ", stderr);
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fputc('\n', stderr);
+}
+
+static void nap(int ms)
+{
+    struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L};
+    nanosleep(&t, NULL);
+}
+
+static double now_us(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec * 1e6 + (double)t.tv_nsec / 1e3;
+}
+
+static int exists(const char *path)
+{
+    struct stat st;
+    return lstat(path, &st) == 0;
+}
+
+/* Writes a root-owned file next to its target and renames it into place. */
+static int put_file(const char *tmp, const char *dst, const char *text)
+{
+    size_t len = strlen(text);
+    int fd;
+    unlink(tmp);
+    fd = open(tmp, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0644);
+    if (fd < 0)
+        return -1;
+    if (write(fd, text, len) != (ssize_t)len || fchmod(fd, 0644) != 0 || fsync(fd) != 0) {
+        close(fd);
+        unlink(tmp);
+        return -1;
+    }
+    if (close(fd) != 0 || rename(tmp, dst) != 0) {
+        unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+
+static const char *first_exec(const char *const *cands)
+{
+    for (; *cands != NULL; cands++)
+        if (access(*cands, X_OK) == 0)
+            return *cands;
+    return NULL;
+}
+
+static pid_t spawn(char *const argv[], int out_fd)
+{
+    pid_t pid = fork();
+    if (pid == 0) {
+        int null = open("/dev/null", O_RDWR);
+        if (null >= 0) {
+            dup2(null, 0);
+            dup2(out_fd >= 0 ? out_fd : null, 1);
+            dup2(out_fd >= 0 ? out_fd : null, 2);
+        }
+        signal(SIGTERM, SIG_DFL);
+        signal(SIGINT, SIG_DFL);
+        signal(SIGHUP, SIG_DFL);
+        signal(SIGPIPE, SIG_DFL);
+        execv(argv[0], argv);
+        _exit(127);
+    }
+    return pid;
+}
+
+/* Exit code of the child, -1 on a signal or after the timeout. */
+static int wait_for(pid_t pid, int timeout_s)
+{
+    int status, i;
+    if (pid < 0)
+        return -1;
+    for (i = 0; i < timeout_s * 50; i++) {
+        pid_t r = waitpid(pid, &status, WNOHANG);
+        if (r == pid)
+            return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+        if (r < 0 && errno != EINTR)
+            return -1;
+        nap(20);
+    }
+    kill(pid, SIGKILL);
+    waitpid(pid, &status, 0);
+    return -1;
+}
+
+static int run(int timeout_s, const char *bin, const char *a, const char *b, const char *c)
+{
+    char *argv[5];
+    argv[0] = (char *)bin;
+    argv[1] = (char *)a;
+    argv[2] = (char *)b;
+    argv[3] = (char *)c;
+    argv[4] = NULL;
+    return wait_for(spawn(argv, -1), timeout_s);
+}
+
+/* nginx -t for one config file. Prints the errors nginx reports. */
+static int config_ok(const char *conf, int verbose)
+{
+    char *argv[] = {nginx_bin, "-t", "-q", "-c", (char *)conf, NULL};
+    FILE *out = tmpfile();
+    char line[512];
+    int rc = wait_for(spawn(argv, out != NULL ? fileno(out) : -1), 60);
+    if (out != NULL) {
+        rewind(out);
+        while (rc != 0 && verbose && fgets(line, sizeof line, out) != NULL)
+            if (strstr(line, "[emerg]") != NULL)
+                fprintf(stderr, "ab-helper: %s", line);
+        fclose(out);
+    }
+    return rc == 0;
+}
+
+/* ---- status ------------------------------------------------------------ */
+
+static int report(int code, const char *reason)
+{
+    char text[512];
+    snprintf(text, sizeof text,
+             "state=%s\nreason=%s\nrules=%ld\nmax_rules=%ld\nskipped=%ld\ncost_us=%ld\nmax_cost_us=%ld\nchecked=%lld\n",
+             code == NGX_ACTIVE ? "active" : "off", reason, st_rules, MAX_RULES, st_skipped, st_cost, MAX_COST_US,
+             (long long)time(NULL));
+    put_file(STATUS_FILE ".tmp", STATUS_FILE, text);
+    fputs(text, stdout);
+    return code;
+}
+
+/* Keeps the last measured cost, it is only measured when the list changes. */
+static void load_cost(void)
+{
+    char line[128];
+    FILE *f = fopen(STATUS_FILE, "r");
+    if (f == NULL)
+        return;
+    while (fgets(line, sizeof line, f) != NULL)
+        if (sscanf(line, "cost_us=%ld", &st_cost) == 1)
+            break;
+    fclose(f);
+}
+
+/* ---- environment ------------------------------------------------------- */
+
+static pid_t nginx_pid(void)
+{
+    char path[64], comm[32] = "";
+    long pid = 0;
+    FILE *f = fopen(NGINX_PID, "r");
+    if (f == NULL)
+        return 0;
+    if (fscanf(f, "%ld", &pid) != 1)
+        pid = 0;
+    fclose(f);
+    if (pid <= 1)
+        return 0;
+    snprintf(path, sizeof path, "/proc/%ld/comm", pid);
+    f = fopen(path, "r");
+    if (f == NULL)
+        return 0;
+    if (fgets(comm, sizeof comm, f) == NULL)
+        comm[0] = '\0';
+    fclose(f);
+    return strncmp(comm, "nginx", 5) == 0 ? (pid_t)pid : 0;
+}
+
+/* DSM 7 starts nginx with -c, DSM 6 uses the default path. */
+static void find_main_conf(void)
+{
+    static const char *bins[] = {"/usr/bin/nginx", "/bin/nginx", NULL};
+    const char *bin = first_exec(bins);
+    char path[64], buf[1024];
+    size_t n, i;
+    pid_t pid = nginx_pid();
+    FILE *f;
+
+    snprintf(nginx_bin, sizeof nginx_bin, "%s", bin != NULL ? bin : "");
+    snprintf(main_conf, sizeof main_conf, "/etc/nginx/nginx.conf");
+    if (access("/etc/nginx/nginx.conf.run", R_OK) == 0)
+        snprintf(main_conf, sizeof main_conf, "/etc/nginx/nginx.conf.run");
+    if (pid == 0)
+        return;
+    snprintf(path, sizeof path, "/proc/%ld/cmdline", (long)pid);
+    f = fopen(path, "r");
+    if (f == NULL)
+        return;
+    n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    for (i = 0; i < n; i++)
+        if (buf[i] == '\0')
+            buf[i] = ' ';
+    buf[n] = '\0';
+    {
+        char *c = strstr(buf, " -c /etc/nginx/");
+        if (c != NULL) {
+            c += 4;
+            c[strcspn(c, " ")] = '\0';
+            if (strstr(c, "..") == NULL && access(c, R_OK) == 0)
+                snprintf(main_conf, sizeof main_conf, "%s", c);
+            return;
+        }
+        snprintf(main_conf, sizeof main_conf, "/etc/nginx/nginx.conf");
+    }
+}
+
+/*
+ * Checks that nginx loads both files and finds the plain HTTP port of the DSM
+ * interface: the last "listen" before the include of dsm.*.conf.
+ */
+static int read_hooks(int *dsm_port)
+{
+    char line[512];
+    int http = 0, trusted = 0, port = 0, ssl = 0;
+    FILE *f = fopen(main_conf, "r");
+    *dsm_port = 0;
+    if (f == NULL)
+        return -1;
+    while (fgets(line, sizeof line, f) != NULL) {
+        char *p = line + strspn(line, " \t");
+        int v;
+        if (strncmp(p, "server {", 8) == 0) {
+            port = 0;
+            ssl = 0;
+        } else if (sscanf(p, "listen %d", &v) == 1 && v > 0 && v < 65536) {
+            port = v;
+            ssl = strstr(p, " ssl") != NULL;
+        } else if (strncmp(p, "include conf.d/dsm.*.conf;", 26) == 0) {
+            if (port != 0 && !ssl && *dsm_port == 0)
+                *dsm_port = port;
+        } else if (strncmp(p, "include conf.d/http.*.conf;", 27) == 0) {
+            http = 1;
+        } else if (strncmp(p, "set_real_ip_from", 16) == 0 && strstr(p, "127.0.0.1;") != NULL) {
+            trusted = 1;
+        }
+    }
+    fclose(f);
+    return http && trusted && *dsm_port != 0 ? 0 : -1;
+}
+
+/* DSM writes autoblock_attempts="0" when auto block is off, also after a reset. */
+static int autoblock_on(void)
+{
+    char line[1024];
+    int on = 0;
+    FILE *f = fopen(SYNOINFO, "r");
+    if (f == NULL)
+        return 0;
+    while (fgets(line, sizeof line, f) != NULL) {
+        int v;
+        if (sscanf(line, "autoblock_attempts=\"%d\"", &v) == 1)
+            on = v > 0;
+    }
+    fclose(f);
+    return on;
+}
+
+/* ---- rules ------------------------------------------------------------- */
+
+static int hex_text(const char *hex, char *dst, size_t len)
+{
+    size_t n = strlen(hex), i;
+    if (n % 2 != 0 || n / 2 >= len)
+        return -1;
+    for (i = 0; i < n / 2; i++) {
+        unsigned int c;
+        if (!isxdigit((unsigned char)hex[i * 2]) || sscanf(hex + i * 2, "%2x", &c) != 1 || c == 0)
+            return -1;
+        dst[i] = (char)c;
+    }
+    dst[i] = '\0';
+    return 0;
+}
+
+/*
+ * Reads the block list. The text columns arrive hex-encoded, so their content
+ * can neither break the line format nor reach the nginx config unchecked.
+ * Returns NULL, or the reason why the list cannot be used.
+ */
+static const char *read_db(const char *sqlite, const char *db, struct net_list *allow, struct net_list *deny)
+{
+    char sql[512], line[2048];
+    char *argv[] = {(char *)sqlite, "-batch", "-cmd", ".timeout 20000", "-cmd", ".headers off", (char *)db, sql, NULL};
+    int p[2], bad_line = 0, bad_allow = 0;
+    pid_t pid;
+    FILE *f;
+
+    /* sqlite3 would create a missing file */
+    if (access(db, R_OK) != 0 || pipe(p) != 0)
+        return "db_unreadable";
+    snprintf(sql, sizeof sql,
+             "SELECT CAST(Deny AS INTEGER)||' '||ifnull(CAST(Type AS INTEGER),0)||' '||CAST(ExpireTime AS INTEGER)"
+             "||' '||hex(substr(IP,1,60))||' '||hex(CASE WHEN Type IN (2,3) THEN substr(ifnull(Meta,''),1,60) ELSE '' END) "
+             "FROM AutoBlockIP WHERE Deny=0 OR ExpireTime=0 OR ExpireTime>%lld",
+             (long long)time(NULL));
+    pid = fork();
+    if (pid == 0) {
+        int null = open("/dev/null", O_RDWR);
+        dup2(null, 0);
+        dup2(p[1], 1);
+        dup2(null, 2);
+        close(p[0]);
+        close(p[1]);
+        execv(sqlite, argv);
+        _exit(127);
+    }
+    close(p[1]);
+    f = pid > 0 ? fdopen(p[0], "r") : NULL;
+    if (f == NULL) {
+        close(p[0]);
+        wait_for(pid, 1);
+        return "db_unreadable";
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        char hip[160] = "", hmeta[160] = "", ip[80], meta[80];
+        int is_deny, type;
+        long long expire;
+        if (sscanf(line, "%d %d %lld %159s %159s", &is_deny, &type, &expire, hip, hmeta) < 3) {
+            bad_line = 1;
+            break;
+        }
+        if (hex_text(hip, ip, sizeof ip) != 0 || hex_text(hmeta, meta, sizeof meta) != 0
+            || net_add_row(is_deny ? deny : allow, type, ip, meta, expire) != 0) {
+            if (is_deny)
+                st_skipped++;
+            else
+                bad_allow = 1;
+        }
+        if (deny->n > (size_t)MAX_RULES * 2)
+            break;
+    }
+    fclose(f);
+    if (wait_for(pid, 30) != 0 && deny->n <= (size_t)MAX_RULES * 2)
+        return "db_unreadable";
+    if (bad_line)
+        return "db_unreadable";
+    if (bad_allow)
+        return "allow_list_unreadable";
+    return NULL;
+}
+
+/*
+ * Local networks. Devices in the LAN often use public IPv6 addresses, so the
+ * /64 of every global address of this device is added as well.
+ */
+static int add_local(struct net_list *allow)
+{
+    static const char *fixed[] = {
+        "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16",
+        "100.64.0.0/10", "::1", "fe80::/10", "fc00::/7", NULL
+    };
+    struct ifaddrs *all, *i;
+    struct net n;
+    int k;
+    for (k = 0; fixed[k] != NULL; k++)
+        if (net_parse(fixed[k], &n) != 0 || net_add(allow, &n, 0) != 0)
+            return -1;
+    if (getifaddrs(&all) != 0)
+        return -1;
+    for (i = all; i != NULL; i = i->ifa_next) {
+        char text[INET6_ADDRSTRLEN + 4];
+        const struct sockaddr_in6 *s = (const struct sockaddr_in6 *)(const void *)i->ifa_addr;
+        if (s == NULL || s->sin6_family != AF_INET6 || (s->sin6_addr.s6_addr[0] & 0xe0) != 0x20)
+            continue;
+        if (inet_ntop(AF_INET6, &s->sin6_addr, text, INET6_ADDRSTRLEN) == NULL)
+            continue;
+        strcat(text, "/64");
+        if (net_parse(text, &n) != 0 || net_add(allow, &n, 0) != 0) {
+            freeifaddrs(all);
+            return -1;
+        }
+    }
+    freeifaddrs(all);
+    return 0;
+}
+
+/* The expiry in the comment lets the next run tell expired from unblocked. */
+static int write_list(const char *path, const struct net_list *allow, const struct net_list *deny)
+{
+    char ip[80];
+    size_t i;
+    int fd, bad = 0;
+    FILE *f;
+    unlink(path);
+    fd = open(path, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0644);
+    if (fd < 0)
+        return -1;
+    f = fdopen(fd, "w");
+    if (f == NULL) {
+        close(fd);
+        return -1;
+    }
+    fputs("# Written by AutoBan, do not edit\n", f);
+    for (i = 0; i < allow->n && !bad; i++) {
+        bad = net_format(&allow->v[i].n, ip, sizeof ip) != 0;
+        fprintf(f, "allow %s;\n", ip);
+    }
+    for (i = 0; i < deny->n && !bad; i++) {
+        bad = net_format(&deny->v[i].n, ip, sizeof ip) != 0;
+        fprintf(f, "deny %s; #%lld\n", ip, deny->v[i].expire);
+    }
+    if (ferror(f) || fflush(f) != 0)
+        bad = 1;
+    if (fclose(f) != 0)
+        bad = 1;
+    if (bad)
+        unlink(path);
+    return bad ? -1 : 0;
+}
+
+static int read_list(const char *path, struct net_list *allow, struct net_list *deny)
+{
+    char line[256];
+    FILE *f = fopen(path, "r");
+    if (f == NULL)
+        return -1;
+    while (fgets(line, sizeof line, f) != NULL) {
+        char verb[8], ip[80];
+        long long expire = 0;
+        struct net n;
+        if (line[0] == '#')
+            continue;
+        if (sscanf(line, "%7s %79[^;]; #%lld", verb, ip, &expire) < 2 || net_parse(ip, &n) != 0
+            || net_add(verb[0] == 'a' ? allow : deny, &n, expire) != 0) {
+            fclose(f);
+            return -1;
+        }
+    }
+    fclose(f);
+    return 0;
+}
+
+enum change { SAME, GREW, URGENT };
+
+/* URGENT: the allow list differs or an address was unblocked before its time. */
+static enum change compare(const struct net_list *oa, const struct net_list *od, const struct net_list *na,
+                           const struct net_list *nd)
+{
+    enum change c = SAME;
+    long long now = (long long)time(NULL);
+    size_t i, j = 0;
+    if (oa->n != na->n)
+        return URGENT;
+    for (i = 0; i < oa->n; i++)
+        if (net_cmp(&oa->v[i].n, &na->v[i].n) != 0)
+            return URGENT;
+    for (i = 0; i < od->n; i++) {
+        while (j < nd->n && net_cmp(&nd->v[j].n, &od->v[i].n) < 0) {
+            c = GREW;
+            j++;
+        }
+        if (j < nd->n && net_cmp(&nd->v[j].n, &od->v[i].n) == 0) {
+            j++;
+            continue;
+        }
+        if (od->v[i].expire == 0 || od->v[i].expire > now)
+            return URGENT;
+        c = GREW; /* only expired, no hurry */
+    }
+    return j < nd->n ? GREW : c;
+}
+
+/* ---- HTTP -------------------------------------------------------------- */
+
+static int dial(int port, const char *unix_path)
+{
+    struct timeval tv = {5, 0};
+    int fd, rc;
+    if (unix_path != NULL) {
+        struct sockaddr_un u;
+        memset(&u, 0, sizeof u);
+        u.sun_family = AF_UNIX;
+        snprintf(u.sun_path, sizeof u.sun_path, "%s", unix_path);
+        fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (fd < 0)
+            return -1;
+        rc = connect(fd, (struct sockaddr *)&u, sizeof u);
+    } else {
+        struct sockaddr_in s;
+        memset(&s, 0, sizeof s);
+        s.sin_family = AF_INET;
+        s.sin_port = htons((unsigned short)port);
+        s.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (fd < 0)
+            return -1;
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        rc = connect(fd, (struct sockaddr *)&s, sizeof s);
+    }
+    if (rc != 0) {
+        close(fd);
+        return -1;
+    }
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    return fd;
+}
+
+/* One request on an open connection. Returns the HTTP status, 0 on failure. */
+static int request(int fd, const char *path, const char *visitor, int keep)
+{
+    char buf[4096], *body, *len;
+    size_t n = 0;
+    long want = 0, have;
+    int status = 0;
+    int w = snprintf(buf, sizeof buf,
+                     "GET %s HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-For: %s\r\nConnection: %s\r\n\r\n", path,
+                     visitor, keep ? "keep-alive" : "close");
+    if (send(fd, buf, (size_t)w, MSG_NOSIGNAL) != w)
+        return 0;
+    for (;;) {
+        ssize_t r = recv(fd, buf + n, sizeof buf - 1 - n, 0);
+        if (r <= 0)
+            break;
+        n += (size_t)r;
+        buf[n] = '\0';
+        if (strstr(buf, "\r\n\r\n") != NULL || n == sizeof buf - 1)
+            break;
+    }
+    buf[n] = '\0';
+    if (sscanf(buf, "HTTP/%*s %d", &status) != 1)
+        return 0;
+    if (!keep)
+        return status;
+    body = strstr(buf, "\r\n\r\n");
+    len = strcasestr(buf, "\r\nContent-Length:");
+    if (body == NULL || len == NULL || len > body || sscanf(len + 17, "%ld", &want) != 1)
+        return 0;
+    have = (long)(n - (size_t)(body + 4 - buf));
+    while (have < want) {
+        ssize_t r = recv(fd, buf, sizeof buf, 0);
+        if (r <= 0)
+            return 0;
+        have += r;
+    }
+    return status;
+}
+
+static int status_of(int port, const char *unix_path, const char *path, const char *visitor)
+{
+    int fd = dial(port, unix_path);
+    int s;
+    if (fd < 0)
+        return 0;
+    s = request(fd, path, visitor, 0);
+    close(fd);
+    return s;
+}
+
+/* ---- trial in a separate nginx ----------------------------------------- */
+
+static void trial_clean(void)
+{
+    static const char *files[] = {"nginx.conf", "nginx.tmp", "pid", "error.log", "with.sock", "without.sock", NULL};
+    static const char *dirs[] = {"a", "b", "c", "d", "e", NULL};
+    char path[PATH_MAX];
+    int i;
+    for (i = 0; files[i] != NULL; i++) {
+        snprintf(path, sizeof path, TRIAL "/%s", files[i]);
+        unlink(path);
+    }
+    for (i = 0; dirs[i] != NULL; i++) {
+        snprintf(path, sizeof path, TRIAL "/%s", dirs[i]);
+        rmdir(path);
+    }
+    rmdir(TRIAL);
+}
+
+/*
+ * Starts the trial nginx below a keeper process that waits on a pipe. When the
+ * pipe closes, because the trial is over or because this process was killed,
+ * the keeper stops nginx and cleans up. PR_SET_PDEATHSIG is not enough, it
+ * gets lost when nginx enters its AppArmor profile.
+ */
+static pid_t start_trial(int *hold)
+{
+    char *argv[] = {nginx_bin, "-c", TRIAL "/nginx.conf", NULL};
+    char c;
+    int p[2];
+    pid_t keeper, nginx;
+    if (pipe2(p, O_CLOEXEC) != 0)
+        return -1;
+    keeper = fork();
+    if (keeper != 0) {
+        close(p[0]);
+        *hold = p[1];
+        return keeper;
+    }
+    close(p[1]);
+    signal(SIGTERM, SIG_IGN);
+    signal(SIGINT, SIG_IGN);
+    signal(SIGHUP, SIG_IGN);
+    nginx = spawn(argv, -1);
+    while (read(p[0], &c, 1) < 0 && errno == EINTR)
+        ;
+    if (nginx > 0) {
+        kill(nginx, SIGTERM);
+        wait_for(nginx, 10);
+    }
+    trial_clean();
+    _exit(0);
+}
+
+/* Mean time of 100 requests in microseconds, negative on failure. */
+static double batch(const char *sock)
+{
+    int fd = dial(0, sock);
+    double t;
+    int i;
+    if (fd < 0)
+        return -1;
+    t = now_us();
+    for (i = 0; i < 100; i++) {
+        if (request(fd, "/", "198.18.0.1", 1) == 0) {
+            close(fd);
+            return -1;
+        }
+    }
+    t = now_us() - t;
+    close(fd);
+    return t / 100;
+}
+
+/*
+ * Loads the new list into a separate, short-lived nginx: checks the syntax,
+ * that the rules work, and what they cost per request on this device. The
+ * running nginx is not involved. The best of several short runs counts, so a
+ * busy device does not turn the protection off by accident.
+ */
+static const char *trial(int test_blocked)
+{
+    static const char conf[] =
+        "daemon off;\nworker_processes 1;\npid " TRIAL "/pid;\nerror_log " TRIAL "/error.log crit;\n"
+        "events { worker_connections 64; }\n"
+        "http {\n"
+        "access_log off;\nlog_not_found off;\nkeepalive_requests 100000;\n"
+        "real_ip_header X-Forwarded-For;\nset_real_ip_from unix:;\n"
+        "client_body_temp_path " TRIAL "/a;\nproxy_temp_path " TRIAL "/b;\nfastcgi_temp_path " TRIAL "/c;\n"
+        "scgi_temp_path " TRIAL "/d;\nuwsgi_temp_path " TRIAL "/e;\n"
+        "include " LIST_NEW ";\n"
+        "root /nonexistent;\n"
+        "server { listen unix:" TRIAL "/with.sock; }\n"
+        "server { listen unix:" TRIAL "/without.sock; allow all; }\n"
+        "}\n";
+    const char *with = TRIAL "/with.sock", *without = TRIAL "/without.sock";
+    const char *reason = NULL;
+    double best_with = 0, best_without = 0;
+    struct stat st;
+    pid_t keeper;
+    int hold = -1, i;
+
+    if (lstat(TRIAL_PARENT, &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != 0 || (st.st_mode & 022) != 0)
+        return "trial_failed";
+    trial_clean();
+    if (mkdir(TRIAL, 0700) != 0 || put_file(TRIAL "/nginx.tmp", TRIAL "/nginx.conf", conf) != 0) {
+        trial_clean();
+        return "trial_failed";
+    }
+    if (!config_ok(TRIAL "/nginx.conf", 1)) {
+        trial_clean();
+        return "list_rejected";
+    }
+    keeper = start_trial(&hold);
+    for (i = 0; i < 250 && status_of(0, without, "/", TEST_LAN) == 0; i++)
+        nap(20);
+    if (i == 250)
+        reason = "trial_failed";
+    else if (status_of(0, with, "/", TEST_LAN) != 404
+             || (test_blocked && status_of(0, with, "/", TEST_BLOCKED) != 403)
+             || status_of(0, without, "/", TEST_BLOCKED) != 404)
+        reason = "trial_wrong_answer";
+    for (i = 0; i < 6 && reason == NULL; i++) {
+        double a = batch(with), b = batch(without);
+        if (a < 0 || b < 0)
+            reason = "trial_failed";
+        if (i == 0 || a < best_with)
+            best_with = a;
+        if (i == 0 || b < best_without)
+            best_without = b;
+    }
+    if (hold >= 0)
+        close(hold);
+    if (keeper > 0)
+        wait_for(keeper, 15);
+    trial_clean();
+    if (reason != NULL)
+        return reason;
+    st_cost = best_with > best_without ? (long)(best_with - best_without + 0.5) : 0;
+    return st_cost > MAX_COST_US ? "too_slow" : NULL;
+}
+
+/* ---- live nginx -------------------------------------------------------- */
+
+static int service(const char *verb)
+{
+    static const char *systemctl[] = {"/usr/bin/systemctl", "/bin/systemctl", NULL};
+    static const char *initctl[] = {"/sbin/initctl", "/usr/sbin/initctl", NULL};
+    const char *bin = first_exec(systemctl);
+    if (bin == NULL)
+        bin = first_exec(initctl);
+    if (bin == NULL)
+        return -1;
+    return run(120, bin, verb, "nginx", NULL);
+}
+
+static int nginx_gone(void)
+{
+    int i;
+    /* DSM restarts nginx itself now and then, so give it a moment */
+    for (i = 0; i < 25; i++) {
+        if (nginx_pid() != 0)
+            return 0;
+        nap(200);
+    }
+    return 1;
+}
+
+/* The exemption goes last, so there is never a list without it. */
+static int unlink_all(void)
+{
+    int had = exists(CONF_HTTP) || exists(LIST);
+    int any = had || exists(CONF_DSM);
+    unlink(LIST);
+    unlink(LIST_NEW);
+    unlink(LIST_PREV);
+    unlink(CONF_HTTP);
+    unlink(CONF_DSM);
+    unlink(CONF_TMP);
+    rmdir(RUN_DIR);
+    return any;
+}
+
+static void remove_all(void)
+{
+    if (!unlink_all())
+        return;
+    note("rules removed");
+    if (nginx_gone()) {
+        note("nginx was not running, starting it");
+        service("start");
+    } else if (!config_ok(main_conf, 1)) {
+        note("another file breaks the nginx config, no reload");
+    } else if (service("reload") != 0) {
+        note("reload failed");
+    } else {
+        /* the reload can finish in the background */
+        int i;
+        for (i = 0; i < 25 && status_of(80, NULL, TEST_PATH, TEST_BLOCKED) == 403; i++)
+            nap(200);
+    }
+}
+
+static int off(const char *reason)
+{
+    remove_all();
+    return report(NGX_OFF, reason);
+}
+
+struct live {
+    int dsm_port;
+    int dsm_before; /* answer of the DSM interface without a change of ours */
+    int web;        /* 1 = port 80 serves TEST_PATH and can show the block */
+    int blocked;    /* 1 = TEST_BLOCKED is not in the user's allow list */
+};
+
+/* The DSM interface must answer the blocked address as before, websites must not. */
+static int live_ok(const struct live *l)
+{
+    int dsm = 0, lan = 0, web = 0;
+    double end = now_us() + 15e6;
+    while (now_us() < end) {
+        dsm = status_of(l->dsm_port, NULL, "/", TEST_BLOCKED);
+        lan = l->web ? status_of(80, NULL, TEST_PATH, TEST_LAN) : 200;
+        web = l->web && l->blocked ? status_of(80, NULL, TEST_PATH, TEST_BLOCKED) : 403;
+        if (dsm == l->dsm_before && dsm != 403 && dsm != 0 && lan == 200 && web == 403)
+            return 1;
+        nap(200);
+    }
+    note("self-test failed: dsm %d (before %d), local %d, blocked %d", dsm, l->dsm_before, lan, web);
+    return 0;
+}
+
+static int activate(void)
+{
+    return config_ok(main_conf, 1) && service("reload") == 0;
+}
+
+static int take_lock(void)
+{
+    int i, fd = open(LOCK_FILE, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0)
+        return -1;
+    for (i = 0; i < 300; i++) {
+        if (flock(fd, LOCK_EX | LOCK_NB) == 0)
+            return fd;
+        nap(200);
+    }
+    close(fd);
+    return -1;
+}
+
+static int begin(void)
+{
+    if (geteuid() != 0) {
+        note("needs root");
+        return -1;
+    }
+    /* files must belong to root, not to the package group */
+    if (setgid(0) != 0)
+        return -1;
+    umask(022);
+    signal(SIGPIPE, SIG_IGN);
+    if (take_lock() < 0) {
+        note("another run is still busy");
+        return -1;
+    }
+    find_main_conf();
+    return 0;
+}
+
+int nginx_guard_remove(void)
+{
+    if (begin() != 0)
+        return 1;
+    off("removed");
+    return exists(CONF_HTTP) || exists(CONF_DSM) || exists(LIST) ? 1 : 0;
+}
+
+int nginx_guard_status(void)
+{
+    char line[256], reason[64] = "unknown";
+    FILE *f = fopen(STATUS_FILE, "r");
+    int installed = exists(CONF_HTTP) && exists(CONF_DSM) && exists(LIST);
+    if (f == NULL) {
+        printf("state=off\nreason=not_applied\n");
+        return NGX_OFF;
+    }
+    while (fgets(line, sizeof line, f) != NULL) {
+        if (strncmp(line, "state=", 6) == 0) {
+            if (!installed)
+                strcpy(line, "state=off\n");
+        } else if (!installed && strcmp(line, "reason=ok\n") == 0) {
+            snprintf(reason, sizeof reason, "files_missing");
+            strcpy(line, "reason=files_missing\n");
+        }
+        fputs(line, stdout);
+    }
+    fclose(f);
+    return installed ? NGX_ACTIVE : NGX_OFF;
+}
+
+int nginx_guard_apply(const char *sqlite, const char *db, int now)
+{
+    struct net_list allow = {0}, deny = {0}, old_allow = {0}, old_deny = {0};
+    struct net test;
+    struct live live;
+    struct stat st;
+    const char *reason;
+    int installed, have_old;
+    enum change change = URGENT;
+
+    if (begin() != 0)
+        return 1;
+    load_cost();
+    if (nginx_bin[0] == '\0' || read_hooks(&live.dsm_port) != 0)
+        return off("no_nginx_hook");
+    if (!autoblock_on())
+        return off("autoblock_off");
+    if (nginx_gone())
+        return off("nginx_not_running");
+
+    reason = read_db(sqlite, db, &allow, &deny);
+    if (reason != NULL)
+        return off(reason);
+    if (deny.n == 0)
+        return off("list_empty");
+    if (add_local(&allow) != 0 || net_parse(TEST_BLOCKED, &test) != 0)
+        return off("internal");
+    net_sort_unique(&allow);
+    live.blocked = !net_contains(&allow, &test);
+    if (net_add(&deny, &test, 0) != 0)
+        return off("internal");
+    net_sort_unique(&deny);
+    st_rules = (long)(allow.n + deny.n);
+    if (st_rules > MAX_RULES)
+        return off("too_many_rules");
+
+    installed = exists(CONF_HTTP) && exists(CONF_DSM);
+    have_old = installed && read_list(LIST, &old_allow, &old_deny) == 0;
+    live.dsm_before = status_of(live.dsm_port, NULL, "/", TEST_LAN);
+    live.web = status_of(80, NULL, TEST_PATH, TEST_LAN) == 200;
+    if (live.dsm_before == 0 || live.dsm_before == 403)
+        return off("dsm_no_answer");
+
+    if (have_old) {
+        change = compare(&old_allow, &old_deny, &allow, &deny);
+        if (change == GREW && !now && stat(LIST, &st) == 0 && time(NULL) >= st.st_mtime
+            && time(NULL) - st.st_mtime < THROTTLE_S) {
+            st_rules = (long)(old_allow.n + old_deny.n);
+            change = SAME;
+        }
+        if (change == SAME)
+            return live_ok(&live) ? report(NGX_ACTIVE, "ok") : off("self_test_failed");
+    }
+
+    /* An error in somebody else's file: change nothing, take ours away. */
+    if (!config_ok(main_conf, 1)) {
+        if (!unlink_all())
+            return report(NGX_OFF, "nginx_config_broken");
+        if (config_ok(main_conf, 1)) {
+            service("reload");
+            return report(NGX_OFF, "list_rejected");
+        }
+        return report(NGX_OFF, "nginx_config_broken");
+    }
+
+    if ((mkdir(RUN_DIR, 0755) != 0 && errno != EEXIST) || lstat(RUN_DIR, &st) != 0 || !S_ISDIR(st.st_mode)
+        || st.st_uid != 0 || write_list(LIST_NEW, &allow, &deny) != 0)
+        return off("write_failed");
+    reason = trial(live.blocked);
+    if (reason != NULL)
+        return off(reason);
+
+    /* First the exemption for DSM, then the rules. */
+    if (put_file(CONF_TMP, CONF_DSM, "# Written by AutoBan: DSM checks its block list itself\nallow all;\n") != 0)
+        return off("write_failed");
+    unlink(LIST_PREV);
+    if (have_old && link(LIST, LIST_PREV) != 0)
+        have_old = 0;
+    if (rename(LIST_NEW, LIST) != 0
+        || put_file(CONF_TMP, CONF_HTTP, "# Written by AutoBan\ninclude " RUN_DIR "/*.conf;\n") != 0)
+        return off("write_failed");
+    if (activate() && live_ok(&live)) {
+        unlink(LIST_PREV);
+        return report(NGX_ACTIVE, "ok");
+    }
+    /* Going back is only fine if nobody was to be unblocked. */
+    if (have_old && change == GREW) {
+        note("going back to the previous list");
+        if (rename(LIST_PREV, LIST) == 0 && utimensat(AT_FDCWD, LIST, NULL, 0) == 0 && activate() && live_ok(&live)) {
+            st_rules = (long)(old_allow.n + old_deny.n);
+            return report(NGX_ACTIVE, "kept_previous");
+        }
+    }
+    return off("self_test_failed");
+}
