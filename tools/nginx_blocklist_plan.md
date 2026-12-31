@@ -198,20 +198,19 @@ Schaltet AutoBan die Funktion selbst ab, folgt eine DSM-Benachrichtigung.
 - Beim Herunterfahren entfernt das Paket nichts, weil `/run` ohnehin verschwindet. Läuft gerade eine Prüfung, startet der Helper nginx nicht wieder und meldet `shutting_down`. Das pausiert nur und schaltet die Funktion nicht ab.
 - Hyper Backup überträgt den Zustand nicht. Nach einer Wiederherstellung ist der Schutz aus und muss neu bestätigt werden.
 - Neu einschalten (API): `nginx_state=pending`, `nginx_deadline`, `nginx_boot` schreiben und `guard.reload` anlegen.
-- Offen: Die Texte `msg_nginx_off`, `msg_nginx_limited` und `help_nginx_off` fehlen noch in 18 Sprachen (Rückfall auf Englisch).
 
 **Weiter zu beachten**
 
 - `too_many_rules`, `list_rejected` und `self_test_failed` schalten die Funktion aus. Sonst würde der Probelauf jede Minute wiederholt. Bei `too_slow` pausiert sie zweimal für 15 Minuten und geht erst beim dritten Mal in Folge aus, in der Bestätigungsfrist sofort.
-- **Kurze Prüfung:** Ohne Änderung liest der Helper die Liste nur noch alle 15 Minuten. `/run/autoban/stamp` hält fest, wie Datenbank (Inode, Größe, Zeiten), Regeldatei und lokale Netze bei der letzten vollständigen Prüfung aussahen. Der Selbsttest läuft weiter jede Minute. Im Zweifel ist die Prüfung vollständig, etwa wenn die Datenbank in den letzten 2 Sekunden geschrieben wurde. Gemessen auf der vDSM7 mit 216.745 Adressen: 0 bis 20 ms statt 1.300 ms CPU-Zeit pro Minute, vollständig etwa 1.500 ms. Test: `spk/helper/nginx_short_test.sh`.
+- **Kurze Prüfung:** Ohne Änderung liest der Helper die Liste nur noch alle 15 Minuten. `/run/autoban/stamp` hält fest, wie Datenbank (Inode, Größe, Zeiten), Regeldatei und lokale Netze bei der letzten vollständigen Prüfung aussahen. Der Selbsttest läuft weiter jede Minute. Im Zweifel ist die Prüfung vollständig, etwa wenn die Datenbank in den letzten 2 Sekunden geschrieben wurde. Gemessen auf der vDSM7 mit 216.745 Adressen: 0 bis 20 ms statt 1.300 ms CPU-Zeit pro Minute, vollständig etwa 1.500 ms. Test: `spk/helper/nginx_short_test.sh`. Auf DSM 6.2.4 bestehen diese Tests und die Notfalltests ebenfalls (31.12.2026).
 
 **Stand API und UI** (`spk/cmd/ab-api/protection.go`, Abschnitt `#protect` in `spk/APP/ui/`)
 
 - Aktion `protection`: `GET` liefert den tatsächlichen Zustand, `POST` nimmt `on`, `confirm` und `off`.
 - Einschalten wird abgelehnt, wenn der Wächter nicht läuft oder die automatische Blockierung aus ist.
 - Bestätigen geht nur innerhalb der Frist und nur, solange die Regeln wirklich aktiv sind.
-- Der Ablauf ist auf DSM 7.4.1 über die API als Paketbenutzer geprüft. Offen: Bedienung in der DSM-Oberfläche und auf DSM 6, dabei auch, ob die eigene Adresse richtig erkannt wird.
-- Texte gibt es auf Deutsch und Englisch. Fehlt eine Übersetzung, erscheint jetzt Englisch statt des Schlüssels. 18 Sprachen fehlen.
+- Der Ablauf ist auf DSM 7.4.1 über die API als Paketbenutzer geprüft. Auf DSM 6.2.4 mit 1.2.5.9 ebenfalls geprüft, `spk/guard_device_test.sh` besteht dort 14 von 14. Offen: Bedienung in der DSM-Oberfläche, dabei auch, ob die eigene Adresse richtig erkannt wird.
+- Texte gibt es in allen 20 Sprachen. Fehlt eine Übersetzung, erscheint Englisch statt des Schlüssels.
 
 ### Auswertung in der UI: Zugriffsversuche gesperrter Adressen
 
@@ -219,10 +218,11 @@ Umgesetzt: `ab-helper count-hits`, `spk/APP/bin/autoban-counter.sh`, Aktion `hit
 
 - **Was zählt:** neue TCP-Verbindungen von Adressen der Blockliste. Zulassungsliste und lokale Netze zählen nicht, Wiederholungen desselben Versuchs auch nicht. Die Texte sprechen von „Versuchen“, nicht von „abgewehrten Angriffen“.
 - **Drei Summen pro Stunde:** Webseiten, von nginx abgewiesen, Webseiten ohne Schutz (ausgeschaltet oder Adresse nicht in den Regeln), übrige Ports. „Webseiten“ sind alle Ports, auf denen nginx lauscht, außer denen der DSM-Oberfläche. Eigene Reverse-Proxy-Ports sind also dabei.
+- **Eigene Domain für DSM:** DSM antwortet dann auch auf 80 und 443. Bis 1.2.5.9 zählten deshalb alle Webseiten zu „übrige Ports“. Seit 1.2.5.10 zählen nur Ports zu DSM, auf denen es der Standard-Server ist. Bei langen offenen Verbindungen (WebSockets) bleiben nach jedem Neuladen alte nginx-Prozesse bestehen, auf einem echten NAS beobachten.
 - **Keine IP-Adressen** in Dateien oder Datenbank. Die laufende Stunde liegt nur in `/run/autoban.hits`, danach in der Tabelle `hits`.
 - **Rechte:** Root nur zum Öffnen der Sockets und zum Lesen der Liste, danach dauerhaft abgegeben. Bei geänderter Liste endet der Prozess und wird neu gestartet.
 - **Last auf der vDSM7 mit 216.700 Regeln:** Start etwa 2 s CPU-Zeit (auch nach jeder Listenänderung), im Leerlauf nicht messbar, bei 12.000 Paketen pro Sekunde etwa 4 % eines Kerns. Mehr als 2.000 Pakete pro Sekunde wertet er nicht aus, bei einer Flut zählt er also zu wenig. 7 MB Arbeitsspeicher.
-- **Geprüft auf DSM 7.4.1** mit `spk/hit_device_test.sh`, 12 von 12 bestanden. Offen: DSM 6, ARM, Bonding und Open vSwitch (keine Doppelzählung), Übersetzungen, Dokumentation.
+- **Geprüft auf DSM 7.4.1** mit `spk/hit_device_test.sh`, 12 von 12 bestanden. Auf DSM 6.2.4 ebenfalls 12 von 12. Offen: ARM, Bonding und Open vSwitch (keine Doppelzählung).
 - **Messung auf einem echten NAS (30./31.12.2026, 1,0 Tage):** 41.217 Versuche, davon 2.394 (5,8 %) von 661 gesperrten Adressen, 1.578 davon auf Port 80 und 443.
 - Nicht sichtbar: die echte Adresse hinter QuickConnect-Relay oder einem vorgeschalteten Proxy.
 
@@ -257,7 +257,7 @@ Weiter zu Schritt 3 geht es erst, wenn alle Notfalltests für den Helper bestand
 
 ## Offene Fragen
 
-1. **ARMv7:** Auf einem älteren Gerät (etwa DS214+) möglichst noch messen.
+1. **ARM:** `tools/measure_nginx_load.sh` misst auf einem echten Gerät Einschalten, Prüfungen, Zähler und Speicher. Dave soll es auf der DS218 ausführen, möglichst auch jemand auf ARMv7 (etwa DS214+). Danach entscheiden, ob der Zähler bei neuen Installationen von Haus aus an ist. Das Skript vor dem Merge entfernen.
 2. **Eigene Domain für DSM:** Auf DSM 6 und 7 bindet die Vorlage `dsm.*.conf` auch dort ein. Praktisch testen.
 3. **Zulassungsliste:** Wofür steht `Type=1`?
 4. **QuickConnect:** Für DSM selbst gilt die Ausnahme laut Vorlage (DSM 7) auch beim Relay-Server. Welche Absenderadresse nginx bei anderen Zielen sieht, ist offen.
@@ -300,7 +300,8 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 - **Update bei aktivem Schutz (Nr. 12):** auf beiden bestanden, Regeln nach wenigen Sekunden von selbst wieder aktiv.
 - **Echte Deinstallation bei aktivem Schutz (Nr. 12):** auf DSM 7.4.1 bestanden, auf DSM 6 nur `preuninst`.
 - **Neustarts, beide:** mit aktivem Schutz (Webseiten sofort frei, Regeln nach knapp 4 Minuten zurück), während der Bestätigungsfrist (Nr. 8, Funktion aus) und mitten in einer Prüfung bestanden.
-- **Neue Wartezeit nach dem Neustart, DSM 7.4.1 mit 1.2.5.4:** erste Antwort von DSM nach 42 s, Regeln nach 344 s zurück, also gut 5 Minuten später. Webseiten und DSM bis dahin frei. Auf DSM 6 noch offen.
+- **Neue Wartezeit nach dem Neustart, DSM 7.4.1 mit 1.2.5.4:** erste Antwort von DSM nach 42 s, Regeln nach 344 s zurück, also gut 5 Minuten später. Webseiten und DSM bis dahin frei. DSM 6.2.4 mit 1.2.5.9: DSM antwortet nach 43 s, Regeln nach 364 s zurück, bis dahin alles frei.
+- **Beobachtung auf DSM 6.2.4 (31.12.2026):** `synopkg status Docker` meldete während der Tests zeitweise „stopped“, obwohl `dockerd` laut Protokoll durchlief. Mit einzeln nachgespielten Schritten nicht reproduzierbar, Ursache offen.
 - **Nach einem Absturz von nginx kann DSM selbst etwa 90 s fehlen, auch ohne AutoBan.** systemd beendet vor dem Neustart erst alle abhängigen Pakete, und `pkg-WebStation-fcgiwrap` ignoriert das Stoppsignal manchmal bis zum Timeout (einmal beobachtet auf DSM 7.4.1).
 - Offen: Reset (Nr. 5), Nr. 13, 14 und 18.
 

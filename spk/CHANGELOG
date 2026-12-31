@@ -1,4 +1,7 @@
-1.2.5 [2026-12-29]
-    ● Several blocklist.de types can now be selected and combined, e.g. ssh and mail
-    ● Bug fix for extra sources being skipped because of a garbled URL on devices with an older BusyBox (#10)
-    ● Bug fix for wrong device model names in the telemetry on these devices
+1.3.0 [2026-12-31]
+    ● New: optional protection for Web Station and the reverse proxy, because DSM does not apply its IP block list there (DSM 6 and 7). It is off by default and has to be confirmed within 5 minutes after turning it on
+    ● New: optional counter with a chart for connection attempts from blocked addresses, only sums per hour and no IP addresses are stored (DSM 6 and 7)
+    ● Redesigned history chart
+    ● The question whether AutoBan works is now only shown at the top in beta versions. The answer can still be changed in the advanced settings
+    ● Bug fix for the wrong UI language with some browser languages (Japanese, Spanish, Norwegian, Brazilian Portuguese and Traditional Chinese), if the display language in DSM follows the browser
+    ● Bug fix for restoring a backup, which now keeps the owner and the permissions of the block list database
