@@ -13,6 +13,13 @@ var isoToSyno = map[string]string{
 	"de": "ger", "en": "enu", "zh": "chs", "cs": "csy", "jp": "jpn", "ko": "krn",
 	"da": "dan", "fr": "fre", "it": "ita", "nl": "nld", "no": "nor", "pl": "plk",
 	"ru": "rus", "sp": "spn", "sv": "sve", "hu": "hun", "tr": "trk", "pt": "ptg",
+	// What browsers really send. "jp", "sp" and "no" above come from synOCR.
+	"ja": "jpn", "es": "spn", "nb": "nor", "nn": "nor",
+}
+
+// regions holds the variants for which DSM has a language of its own.
+var regions = map[string]string{
+	"pt-br": "ptb", "zh-tw": "cht", "zh-hk": "cht", "zh-mo": "cht", "zh-hant": "cht",
 }
 
 const fallback = "ger"
@@ -47,7 +54,13 @@ func browserLang(accept string) string {
 	}
 	first = strings.TrimSpace(first)
 	if len(first) >= 2 {
-		code := strings.ToLower(first[:2])
+		tag := strings.ToLower(first)
+		for prefix, syn := range regions {
+			if tag == prefix || strings.HasPrefix(tag, prefix+"-") {
+				return syn
+			}
+		}
+		code := tag[:2]
 		if syn, ok := isoToSyno[code]; ok {
 			return syn
 		}
