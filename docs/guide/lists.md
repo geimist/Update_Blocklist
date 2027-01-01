@@ -37,7 +37,7 @@ https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/abuseipdb_30d.
 
 1. In AutoBan, open **Settings → Advanced**.
 2. Enter the URL under **Additional sources**, one per line.
-3. Click **Save**, then **Run once**.
+3. Click **Save**, then **Run once** on the **Overview** tab.
 
 blocklist.de stays active as the main list. Duplicate addresses are imported only once. If an additional source cannot be reached, AutoBan skips it and imports the others.
 
@@ -72,9 +72,9 @@ Please also see the other [recommendations for routers](/guide/settings#router).
 
 ### 2. Set the filter in AutoBan
 
-1. Under **Advanced**, set **GeoIP** to `blockonly`.
+1. Under **Settings → Advanced**, set **GeoIP** to `blockonly`.
 2. Under **Countries**, enter the same countries as in the firewall, for example `DE` for Germany. You can find the codes in the [ISO country list](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2#Officially_assigned_code_elements).
-3. Click **Save**, then **Run once**.
+3. Click **Save**, then **Run once** on the **Overview** tab.
 
 AutoBan now imports only listed addresses from these countries.
 
@@ -84,9 +84,9 @@ With `blockonly`, listed addresses from all other countries are not blocked. The
 
 ### 3. Check the result
 
-Open the log in AutoBan. After the run, it should contain a line such as `GeoIP kept 1200, skipped 180000`. If it says `GeoIP unavailable, filter off`, the filter could not be used and AutoBan imported the entire list.
+Open the log on AutoBan's **System** tab. After the run, it should contain a line such as `GeoIP kept 1200, skipped 180000`. If it says `GeoIP unavailable, filter off`, the filter could not be used and AutoBan imported the entire list.
 
-Addresses imported earlier disappear when they expire. If you want a small list right away, click **Clear block list** and then **Run once**. This also deletes blocks that you or DSM added.
+Addresses imported earlier disappear when they expire. If you want a small list right away, click **Clear block list** on the **System** tab and then **Run once** on the **Overview** tab. This also deletes blocks that you or DSM added.
 
 ### Good to know
 

@@ -9,12 +9,14 @@ Der Schutz ist ab Werk aus. Es gibt ihn für NAS mit DSM 6 und 7, nicht für Rou
 ## Einschalten {#turn-on}
 
 1. Trage deine eigene feste Adresse, falls du eine hast, in DSM [als zugelassen ein](/de/guide/installation#allow-your-address).
-2. Klicke in AutoBan im Abschnitt **Schutz für Web Station und Reverse Proxy** auf **Einschalten**. AutoBan testet die Regeln zuerst getrennt vom laufenden Webserver.
+2. Öffne in AutoBan den Reiter **Webseiten-Schutz** und klicke unter **Schutz für Web Station und Reverse Proxy** auf **Einschalten**. AutoBan testet die Regeln zuerst getrennt vom laufenden Webserver.
 3. Prüfe, ob alles wie gewohnt funktioniert:
    - **Zu Hause:** Öffne deine Webseiten und Container über ihre Domain.
    - **Von außen:** Öffne sie auch am Handy, mit ausgeschaltetem WLAN. Nur so siehst du, ob sie aus dem Internet erreichbar sind, denn dein Heimnetz ist immer erlaubt.
    - **Über einen Dienst davor:** Nutzt du zum Beispiel Cloudflare, rufe auch diese Adressen auf.
 4. Klicke innerhalb von 5 Minuten auf **Alles funktioniert**. Ohne Bestätigung schaltet AutoBan den Schutz wieder aus. Siehst du eine Fehlerseite, klicke auf **Ausschalten**.
+
+![AutoBan wartet auf die Bestätigung und zeigt, was zu prüfen ist](/img/confirm-de.png)
 
 Ob gesperrte Adressen wirklich abgewiesen werden, musst du nicht prüfen. Das testet AutoBan selbst.
 
@@ -40,7 +42,7 @@ Ist der Schutz ausgefallen oder eingeschränkt, steht das in AutoBan ganz oben. 
 
 ## Große Listen {#limit}
 
-Der Webserver geht bei jeder Anfrage alle Regeln durch. Wie viele er verträgt, hängt vom Gerät ab. AutoBan misst das und erlaubt höchstens 1 Millisekunde Mehraufwand pro Anfrage und höchstens 500.000 Regeln.
+Der Webserver geht bei jeder Anfrage alle Regeln durch. Wie viele er verträgt, hängt vom Gerät ab. AutoBan misst das und erlaubt höchstens 1 Millisekunde Mehraufwand pro Anfrage und höchstens 500.000 Regeln. Wie viel davon genutzt ist, zeigt der Balken im Reiter **Webseiten-Schutz**.
 
 1. Zuerst fasst AutoBan benachbarte Adressen zu Netzen zusammen. Dabei geht keine Sperre verloren, und es wird keine zusätzliche Adresse gesperrt.
 2. Reicht das nicht, nutzt es für den Webserver nur einen Teil der Adressen. Vorrang haben Adressen, die DSM selbst gesperrt hat, danach große Netze.
@@ -70,7 +72,7 @@ Docker legt eigene Firewallregeln an. Laut [Docker](https://docs.docker.com/engi
 
 ## Zugriffsversuche zählen {#attempts}
 
-AutoBan kann zählen, wie oft gesperrte Adressen versuchen, sich mit deinem NAS zu verbinden. Das geht auch ohne den Schutz und zeigt dir, ob er sich für dich lohnt. Schalte die Zählung im Abschnitt **Zugriffsversuche gesperrter Adressen** ein.
+AutoBan kann zählen, wie oft gesperrte Adressen versuchen, sich mit deinem NAS zu verbinden. Das geht auch ohne den Schutz und zeigt dir, ob er sich für dich lohnt. Schalte die Zählung im Reiter **Webseiten-Schutz** unter **Zugriffsversuche gesperrter Adressen** ein. Das Diagramm findest du danach in der **Übersicht**, wenn du dort auf **Zugriffsversuche** umschaltest.
 
 ![Diagramm der Zugriffsversuche](/img/hits-de.png)
 

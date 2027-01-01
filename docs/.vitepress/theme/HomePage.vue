@@ -42,13 +42,13 @@ const t = computed(() => de.value ? {
     ['Abweisen', 'Deine Synology blockiert die Adressen mit ihrer eigenen Blockliste.']],
   featT: 'Einmal einrichten, dann läuft es',
   feats: [
-    ['Eigene Oberfläche', 'Alle Einstellungen in einem Fenster, in 20 Sprachen. Bei Problemen meldet sich AutoBan über DSM.', '/guide/settings'],
+    ['Eigene Oberfläche', 'Stand, Einstellungen und Protokoll in einem Fenster, in 20 Sprachen. Bei Problemen meldet sich AutoBan über DSM.', '/guide/settings'],
     ['Weitere Sperrlisten', 'Ergänze blocklist.de um andere Quellen, zum Beispiel AbuseIPDB.', '/guide/lists'],
     ['Filter nach Ländern', 'Übernimm nur Adressen aus Ländern, die für dich eine Rolle spielen.', '/guide/lists#keep-it-small'],
-    ['Verlauf im Blick', 'Diagramm und Tabelle zeigen, was bei jedem Lauf passiert ist.', '/guide/settings'],
+    ['Verlauf im Blick', 'Ein Diagramm zeigt, wie sich deine Blockliste Tag für Tag entwickelt. Einzelne Läufe stehen in einer Tabelle.', '/guide/settings#runs'],
     ['Schutz für Webseiten', 'Auf dem NAS wendet AutoBan die Blockliste auf Wunsch auch auf Web Station und Reverse Proxy an. DSM allein macht das nicht.', '/guide/web-protection'],
     ['Zurück per Klick', 'Gestaffelte Sicherungen der Blockliste, vom Ausgangszustand bis zur letzten Stunde.', '/guide/settings#backups']],
-  shot: 'Die Oberfläche von AutoBan mit den Standardeinstellungen.', img: 'settings-de.png',
+  shot: 'Die Übersicht von AutoBan, hier mit eingeschaltetem Webseiten-Schutz.', img: 'overview-de.png',
   limT: 'Eine Schutzschicht, nicht die einzige',
   lim: 'AutoBan verringert die Zahl der Angreifer, die dein Gerät überhaupt erreichen. Unbekannte Angreifer erkennt es nicht, und Sicherheitslücken schließt nur ein Update. Halte DSM aktuell, nutze starke Passwörter mit zweitem Faktor und gib nur frei, was du wirklich brauchst.',
   limL: 'Was AutoBan schützt und was nicht',
@@ -81,13 +81,13 @@ const t = computed(() => de.value ? {
     ['Turn away', 'Your Synology blocks the addresses using its own block list.']],
   featT: 'Set it up once and let it run',
   feats: [
-    ['Its own interface', 'All settings in one window, in 20 languages. If something goes wrong, AutoBan notifies you through DSM.', '/guide/settings'],
+    ['Its own interface', 'Status, settings and log in one window, in 20 languages. If something goes wrong, AutoBan notifies you through DSM.', '/guide/settings'],
     ['More block lists', 'Add other sources to blocklist.de, such as AbuseIPDB.', '/guide/lists'],
     ['Filter by country', 'Import only addresses from countries that matter to you.', '/guide/lists#keep-it-small'],
-    ['See what happened', 'A chart and a table show the result of every run.', '/guide/settings'],
+    ['See what happened', 'A chart shows how your block list develops day by day. A table lists the individual runs.', '/guide/settings#runs'],
     ['Protection for websites', 'On a NAS, AutoBan can also apply the block list to Web Station and the reverse proxy. DSM alone does not.', '/guide/web-protection'],
     ['Go back with a click', 'Staggered backups of the block list, from the original state to the last hour.', '/guide/settings#backups']],
-  shot: 'The AutoBan interface with its default settings.', img: 'settings-en.png',
+  shot: 'The AutoBan overview, here with website protection turned on.', img: 'overview-en.png',
   limT: 'One layer of protection, not the only one',
   lim: 'AutoBan reduces the number of attackers that get to your device at all. It does not recognize unknown attackers, and only an update fixes a vulnerability. Keep DSM up to date, use strong passwords with a second factor, and expose only what you really need.',
   limL: 'What AutoBan protects and what it does not',
@@ -146,7 +146,7 @@ const t = computed(() => de.value ? {
         <div v-for="[h, p, l] in t.feats" :key="h"><h3><a :href="link(l)">{{ h }}</a></h3><p>{{ p }}</p></div>
       </div>
       <figure class="shot">
-        <img :src="withBase('/img/' + t.img)" :alt="t.shot" width="1650" height="998" loading="lazy" />
+        <img :src="withBase('/img/' + t.img)" :alt="t.shot" width="1650" height="1074" loading="lazy" />
         <figcaption>{{ t.shot }}</figcaption>
       </figure>
     </section>

@@ -17,9 +17,9 @@ If DSM 6 or SRM refuses the package because of its publisher, allow packages fro
 
 ## The first run
 
-The schedule is already on after installation. If you don't want to wait, click **Run once**. The first run takes longer than later ones, because the whole list is new.
+The schedule is already on after installation. If you don't want to wait, click **Run once** on the **Overview** tab. The first run takes longer than later ones, because the whole list is new.
 
-The result appears under **Runs**. You can see the imported addresses in DSM as well: **Control Panel → Security → Protection → Allow/Block List** (in DSM 6 under **Security → Account**).
+The **Overview** tab shows the result, with details under **System → Runs**. You can see the imported addresses in DSM as well: **Control Panel → Security → Protection → Allow/Block List** (in DSM 6 under **Security → Account**).
 
 ::: tip Keep auto block on
 Leave **Enable auto block** turned on in the same place in DSM. AutoBan covers known attackers, and DSM's own block covers those who are not on any list yet.
@@ -41,4 +41,4 @@ Install the new SPK file over the existing version, or update in Package Center 
 
 Remove AutoBan in Package Center. On a NAS, this also deletes the settings, history and backups. On a router, you choose whether to keep them.
 
-Addresses already imported stay in DSM's block list until they expire. To remove them at once, click **Clear block list** in AutoBan before uninstalling. This deletes all blocked addresses, including those you or DSM added.
+Addresses already imported stay in DSM's block list until they expire. To remove them at once, click **Clear block list** on AutoBan's **System** tab before uninstalling. This deletes all blocked addresses, including those you or DSM added.

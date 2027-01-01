@@ -37,7 +37,7 @@ https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/abuseipdb_30d.
 
 1. Öffne in AutoBan **Einstellungen → Erweitert**.
 2. Trage die URL unter **Weitere Quellen** ein, eine pro Zeile.
-3. Klicke auf **Speichern** und dann auf **Einmal ausführen**.
+3. Klicke auf **Speichern** und dann in der **Übersicht** auf **Einmal ausführen**.
 
 blocklist.de bleibt als Hauptliste aktiv. Doppelte Adressen werden nur einmal übernommen. Ist eine weitere Quelle nicht erreichbar, überspringt AutoBan sie und importiert die anderen.
 
@@ -72,9 +72,9 @@ Beachte auch die weiteren [Empfehlungen für Router](/de/guide/settings#router).
 
 ### 2. Filter in AutoBan setzen
 
-1. Stelle unter **Erweitert** die Einstellung **GeoIP** auf `blockonly`.
+1. Stelle unter **Einstellungen → Erweitert** die Einstellung **GeoIP** auf `blockonly`.
 2. Trage unter **Länder** dieselben Länder ein wie in der Firewall, zum Beispiel `DE` für Deutschland. Die Kürzel stehen in der [ISO-Länderliste](https://de.wikipedia.org/wiki/ISO-3166-1-Kodierliste) in der Spalte ALPHA-2.
-3. Klicke auf **Speichern** und dann auf **Einmal ausführen**.
+3. Klicke auf **Speichern** und dann in der **Übersicht** auf **Einmal ausführen**.
 
 AutoBan übernimmt jetzt nur noch gelistete Adressen aus diesen Ländern.
 
@@ -84,9 +84,9 @@ Mit `blockonly` werden gelistete Adressen aus allen anderen Ländern nicht gespe
 
 ### 3. Ergebnis prüfen
 
-Öffne in AutoBan das Protokoll. Nach dem Lauf sollte dort eine Zeile wie `GeoIP kept 1200, skipped 180000` stehen. Steht dort `GeoIP unavailable, filter off`, ließ sich der Filter nicht nutzen und AutoBan hat die ganze Liste importiert.
+Öffne in AutoBan unter **System** das Protokoll. Nach dem Lauf sollte dort eine Zeile wie `GeoIP kept 1200, skipped 180000` stehen. Steht dort `GeoIP unavailable, filter off`, ließ sich der Filter nicht nutzen und AutoBan hat die ganze Liste importiert.
 
-Früher importierte Adressen verschwinden, sobald sie ablaufen. Soll die Liste sofort klein sein, klicke auf **Blockliste leeren** und dann auf **Einmal ausführen**. Das löscht auch Sperren, die du oder DSM eingetragen haben.
+Früher importierte Adressen verschwinden, sobald sie ablaufen. Soll die Liste sofort klein sein, klicke unter **System** auf **Blockliste leeren** und dann in der **Übersicht** auf **Einmal ausführen**. Das löscht auch Sperren, die du oder DSM eingetragen haben.
 
 ### Gut zu wissen
 

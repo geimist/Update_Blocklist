@@ -12,7 +12,7 @@ Kaum. Hast du keine Ports freigegeben und verbindest dich nur per VPN, kommen An
 
 ### Bremst AutoBan mein NAS?
 
-Ein Lauf dauert mit der Standardliste meist wenige Sekunden. Der erste Lauf und sehr große Listen brauchen länger. Die Dauer jedes Laufs siehst du unter **Läufe**.
+Ein Lauf dauert mit der Standardliste meist wenige Sekunden. Der erste Lauf und sehr große Listen brauchen länger. Die Dauer jedes Laufs siehst du unter **System → Läufe**.
 
 ### Was kostet AutoBan?
 
@@ -36,14 +36,14 @@ Suche die Adresse in der Blockierliste von DSM und trage sie als zugelassen ein.
 
 ### Wie mache ich alles rückgängig?
 
-Stelle in AutoBan unter **Sicherungen der Systemdatenbank** den **Ausgangszustand** wieder her. Er stammt von vor dem ersten Import. Schalte vorher den Zeitplan aus, sonst importiert der nächste Lauf die Liste erneut.
+Stelle in AutoBan unter **System → Sicherungen der Systemdatenbank** den **Ausgangszustand** wieder her. Er stammt von vor dem ersten Import. Klicke vorher in der **Übersicht** auf **Zeitplan stoppen**, sonst importiert der nächste Lauf die Liste erneut.
 
 ## Probleme
 
 ### Es werden keine Adressen importiert
 
 1. Prüfe, ob oben rechts in AutoBan **Zeitplan läuft** steht.
-2. Klicke auf **Einmal ausführen** und öffne danach das Protokoll.
+2. Klicke in der **Übersicht** auf **Einmal ausführen** und öffne danach unter **System** das Protokoll.
 3. `source not loaded` bedeutet, dass die Liste nicht geladen werden konnte. Öffne die Listen-URL im Browser und prüfe die Internetverbindung des NAS.
 4. Nutzt du GeoIP, stelle es zum Test auf `off`.
 
@@ -69,4 +69,4 @@ Vermutlich hast du die Datei für ein anderes System geladen. DSM 6, DSM 7 und S
 
 ### Du kommst nicht weiter?
 
-Klicke in AutoBan unter **Hilfe** auf **Supportdaten herunterladen**. Beschreibe das Problem dann in einem [Issue auf GitHub](https://github.com/geimist/AutoBan/issues). Die ZIP-Datei enthält deine Blockliste und Protokolle. Sieh sie durch, bevor du etwas daraus öffentlich machst.
+Klicke in AutoBan unter **System → Hilfe** auf **Supportdaten herunterladen**. Beschreibe das Problem dann in einem [Issue auf GitHub](https://github.com/geimist/AutoBan/issues). Die ZIP-Datei enthält deine Blockliste und Protokolle. Sieh sie durch, bevor du etwas daraus öffentlich machst.

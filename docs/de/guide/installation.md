@@ -17,9 +17,9 @@ Lehnen DSM 6 oder SRM das Paket wegen des Herausgebers ab, erlaube im Paket-Zent
 
 ## Der erste Lauf
 
-Der Zeitplan ist nach der Installation schon aktiv. Willst du nicht warten, klicke auf **Einmal ausführen**. Der erste Lauf dauert länger als die späteren, weil die ganze Liste neu ist.
+Der Zeitplan ist nach der Installation schon aktiv. Willst du nicht warten, klicke in der **Übersicht** auf **Einmal ausführen**. Der erste Lauf dauert länger als die späteren, weil die ganze Liste neu ist.
 
-Das Ergebnis steht unter **Läufe**. Auch in DSM siehst du die importierten Adressen: **Systemsteuerung → Sicherheit → Schutz**, dort in der Zulassungs- und Blockierliste (bei DSM 6 unter **Sicherheit → Konto**).
+Das Ergebnis zeigt die **Übersicht**, Einzelheiten stehen unter **System → Läufe**. Auch in DSM siehst du die importierten Adressen: **Systemsteuerung → Sicherheit → Schutz**, dort in der Zulassungs- und Blockierliste (bei DSM 6 unter **Sicherheit → Konto**).
 
 ::: tip Automatische Blockierung eingeschaltet lassen
 Lass an derselben Stelle in DSM **Automatische Blockierung aktivieren** eingeschaltet. AutoBan deckt bekannte Angreifer ab, die Sperre von DSM alle, die noch auf keiner Liste stehen.
@@ -41,4 +41,4 @@ Installiere die neue SPK-Datei über die vorhandene Version oder aktualisiere im
 
 Entferne AutoBan im Paket-Zentrum. Auf einem NAS werden dabei auch Einstellungen, Verlauf und Sicherungen gelöscht. Auf einem Router wählst du, ob sie erhalten bleiben.
 
-Bereits importierte Adressen bleiben in der Blockliste von DSM, bis sie ablaufen. Sollen sie sofort weg, klicke vor dem Deinstallieren in AutoBan auf **Blockliste leeren**. Das löscht alle gesperrten Adressen, auch die von dir oder DSM eingetragenen.
+Bereits importierte Adressen bleiben in der Blockliste von DSM, bis sie ablaufen. Sollen sie sofort weg, klicke vor dem Deinstallieren in AutoBan unter **System** auf **Blockliste leeren**. Das löscht alle gesperrten Adressen, auch die von dir oder DSM eingetragenen.

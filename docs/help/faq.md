@@ -12,7 +12,7 @@ Hardly. If you have not opened any ports and only connect through a VPN, externa
 
 ### Does AutoBan slow down my NAS?
 
-A run usually takes a few seconds with the default list. The first run and very large lists take longer. You can see the duration of each run under **Runs**.
+A run usually takes a few seconds with the default list. The first run and very large lists take longer. You can see the duration of each run under **System → Runs**.
 
 ### What does AutoBan cost?
 
@@ -36,14 +36,14 @@ Look for their address in DSM's block list and add it to the allow list. AutoBan
 
 ### How do I undo everything?
 
-Restore the **Original state** under **System database backups** in AutoBan. It dates from before the first import. Turn off the schedule first, or the next run will import the list again.
+Restore the **Original state** under **System → System database backups** in AutoBan. It dates from before the first import. Click **Stop schedule** on the **Overview** tab first, or the next run will import the list again.
 
 ## Problems
 
 ### No addresses are imported
 
 1. Check whether AutoBan shows **Schedule running** at the top right.
-2. Click **Run once** and then open the log.
+2. Click **Run once** on the **Overview** tab, then open the log on the **System** tab.
 3. `source not loaded` means the list could not be downloaded. Open the list URL in your browser and check your NAS's internet connection.
 4. If you use GeoIP, set it to `off` as a test.
 
@@ -69,4 +69,4 @@ You probably downloaded the file for another system. DSM 6, DSM 7 and SRM each n
 
 ### Still stuck?
 
-Under **Help** in AutoBan, click **Download support data**. Then describe the problem in an [issue on GitHub](https://github.com/geimist/AutoBan/issues). The ZIP file contains your block list and logs. Look through it before you post anything from it publicly.
+Under **System → Help** in AutoBan, click **Download support data**. Then describe the problem in an [issue on GitHub](https://github.com/geimist/AutoBan/issues). The ZIP file contains your block list and logs. Look through it before you post anything from it publicly.

@@ -1,14 +1,27 @@
 # Einstellungen
 
-Die Standardeinstellungen passen für die meisten NAS. Diese Seite erklärt, was du anpassen kannst. Eine Kurzerklärung zeigt auch das **i** neben jeder Einstellung in AutoBan.
+Die Standardeinstellungen passen für die meisten NAS. Diese Seite zeigt, wo du was findest und was du anpassen kannst.
 
-![Einstellungen von AutoBan mit geöffnetem Bereich Erweitert](/img/advanced-de.png)
+## Aufbau {#overview}
+
+![Die Übersicht von AutoBan](/img/overview-de.png)
+
+| Reiter | Inhalt |
+|---|---|
+| **Übersicht** | Der aktuelle Stand auf einen Blick und der Verlauf als Diagramm. Hier startest du einen einzelnen Lauf und schaltest den Zeitplan ein oder aus. |
+| **Einstellungen** | Listen, Intervall, Filter und Benachrichtigungen. |
+| **Webseiten-Schutz** | Schutz für Web Station und Reverse Proxy und die Zählung der Zugriffsversuche. Auf Routern mit SRM fehlt dieser Reiter. |
+| **System** | Läufe, Sicherungen, Hilfe und Protokoll. |
 
 ## Grundeinstellungen
 
+Du findest sie im Reiter **Einstellungen**. Das **i** neben jeder Einstellung zeigt eine Kurzerklärung. Änderungen gelten erst, wenn du auf **Speichern** klickst.
+
+![Einstellungen von AutoBan mit geöffnetem Bereich Erweitert](/img/advanced-de.png)
+
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
-| **Zeitplan aktiv** | an | Importiert die Listen automatisch. Ist er aus, läuft AutoBan nur über **Einmal ausführen**. |
+| **Zeitplan aktiv** | an | Importiert die Listen automatisch. Ist er aus, läuft AutoBan nur über **Einmal ausführen**. Ein- und ausschalten kannst du ihn auch in der **Übersicht**. |
 | **Intervall** | 30 Minuten | Abstand zwischen zwei Importen, von 5 Minuten bis 24 Stunden. blocklist.de aktualisiert die Liste alle 30 Minuten, kürzere Abstände bringen daher selten etwas. |
 | **IP nach Tagen entfernen** | 7 | Nach dieser Zeit laufen importierte Adressen ab. Steht eine Adresse dann noch auf der Liste, wird sie erneuert. `0` sperrt dauerhaft. |
 | **blocklist.de Typ** | all | Die ganze Liste oder nur bestimmte Arten von Angriffen, etwa `ssh` und `mail`. Du kannst mehrere Typen auswählen. `all` enthält die anderen Listen bereits, nur `strongips` bringt weitere Adressen dazu. |
@@ -40,19 +53,19 @@ IP-Adressen wechseln den Besitzer. Eine Adresse, von der heute ein Angriff kommt
 
 Länder trägst du als zweistellige Kürzel mit Komma ein, zum Beispiel `DE,AT,CH`. Alle Kürzel findest du in der [ISO-Länderliste](https://de.wikipedia.org/wiki/ISO-3166-1-Kodierliste) in der Spalte ALPHA-2. Achtung: Manche weichen vom Gewohnten ab, Großbritannien etwa ist `GB`, nicht `UK`. `blockonly` ist zusammen mit der Firewall sinnvoll. Wie das geht, steht unter [Große Listen klein halten](/de/guide/lists#keep-it-small).
 
-## Läufe
+## Läufe {#runs}
 
-Das Diagramm zeigt für jeden Tag die Gesamtzahl der gesperrten Adressen, die Größe der Liste und die neu hinzugefügten. Die Tabelle listet die einzelnen Läufe auf.
+Das Diagramm in der **Übersicht** zeigt für jeden Tag die Gesamtzahl der gesperrten Adressen, die Größe der Liste und die neu hinzugefügten. Die einzelnen Läufe von heute und gestern stehen im Reiter **System**. Ältere fasst AutoBan zu Tageswerten zusammen.
 
-![Diagramm und Tabelle der letzten Läufe](/img/runs-de.png)
+![Der Reiter System mit Läufen, Sicherungen, Hilfe und Protokoll](/img/system-de.png)
 
 ## Webseiten schützen {#web-protection}
 
-Nur auf NAS mit DSM 6 und 7: Unter **Schutz für Web Station und Reverse Proxy** wendest du die Blockliste auch auf deine Webseiten und Container hinter dem Reverse Proxy an. **Zugriffsversuche gesperrter Adressen** zählt auf Wunsch mit, wie oft gesperrte Adressen es bei dir versuchen. Beides ist ab Werk aus. [So funktioniert es](/de/guide/web-protection)
+Nur auf NAS mit DSM 6 und 7: Im Reiter **Webseiten-Schutz** wendest du die Blockliste auch auf deine Webseiten und Container hinter dem Reverse Proxy an. **Zugriffsversuche gesperrter Adressen** zählt auf Wunsch mit, wie oft gesperrte Adressen es bei dir versuchen. Beides ist ab Werk aus. [So funktioniert es](/de/guide/web-protection)
 
 ## Sicherungen {#backups}
 
-Vor jedem Import sichert AutoBan die Blockliste. Es gibt Sicherungen von verschiedenen Zeitpunkten, vom Ausgangszustand vor dem ersten Import bis zur letzten Stunde. Wähle eine aus und klicke auf **Wiederherstellen**. Die aktuelle Blockliste wird dabei ersetzt.
+Vor jedem Import sichert AutoBan die Blockliste. Es gibt Sicherungen von verschiedenen Zeitpunkten, vom Ausgangszustand vor dem ersten Import bis zur letzten Stunde. Wähle im Reiter **System** eine aus und klicke auf **Wiederherstellen**. Die aktuelle Blockliste wird dabei ersetzt.
 
 **Blockliste leeren** löscht alle gesperrten Adressen, auch die von dir oder DSM eingetragenen. Zugelassene Adressen bleiben erhalten.
 

@@ -6,7 +6,7 @@ AutoBan automatically imports IP block lists into the block list of your Synolog
 
 **Website and documentation:** [English](https://geimist.github.io/AutoBan/) | [Deutsch](https://geimist.github.io/AutoBan/de/)
 
-<img width="825" alt="AutoBan settings" src="docs/public/img/settings-en.png" />
+<img width="825" alt="AutoBan overview" src="docs/public/img/overview-en.png" />
 
 ## Features
 

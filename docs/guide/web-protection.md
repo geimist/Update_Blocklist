@@ -9,12 +9,14 @@ The protection is off by default. It is available for NAS devices with DSM 6 and
 ## Turning it on {#turn-on}
 
 1. If you have a fixed address of your own, [add it to the allow list](/guide/installation#allow-your-address) in DSM.
-2. In AutoBan, go to **Protection for Web Station and the reverse proxy** and click **Turn on**. AutoBan first tests the rules separately from the running web server.
+2. In AutoBan, open the **Website protection** tab and click **Turn on** under **Protection for Web Station and the reverse proxy**. AutoBan first tests the rules separately from the running web server.
 3. Check that everything works as usual:
    - **At home:** Open your websites and containers through their domain.
    - **From outside:** Open them on your phone as well, with Wi-Fi turned off. Only this shows whether they can be reached from the internet, because your home network is always allowed.
    - **Through a service in front:** If you use Cloudflare, for example, open those addresses too.
 4. Click **Everything works** within 5 minutes. Without your confirmation, AutoBan turns the protection off again. If you see an error page, click **Turn off**.
+
+![AutoBan waits for your confirmation and lists what to check](/img/confirm-en.png)
 
 You don't have to check whether blocked addresses are really rejected. AutoBan tests that itself.
 
@@ -40,7 +42,7 @@ If the protection is missing or limited, AutoBan says so at the very top. If thi
 
 ## Large lists {#limit}
 
-The web server goes through all rules for every request. How many it can take depends on the device. AutoBan measures this and allows at most 1 millisecond of extra time per request and at most 500,000 rules.
+The web server goes through all rules for every request. How many it can take depends on the device. AutoBan measures this and allows at most 1 millisecond of extra time per request and at most 500,000 rules. The bar on the **Website protection** tab shows how much of that is in use.
 
 1. First, AutoBan combines neighboring addresses into networks. No block is lost in the process, and no additional address is blocked.
 2. If that is not enough, it uses only some of the addresses for the web server. Addresses that DSM has blocked itself come first, followed by large networks.
@@ -70,7 +72,7 @@ Docker creates its own firewall rules. According to [Docker](https://docs.docker
 
 ## Counting connection attempts {#attempts}
 
-AutoBan can count how often blocked addresses try to connect to your NAS. This works without the protection too, and shows you whether it is worth it for you. Turn on counting under **Connection attempts from blocked addresses**.
+AutoBan can count how often blocked addresses try to connect to your NAS. This works without the protection too, and shows you whether it is worth it for you. Turn on counting on the **Website protection** tab under **Connection attempts from blocked addresses**. You then find the chart on the **Overview** tab when you switch it to **Connection attempts**.
 
 ![Chart of the connection attempts](/img/hits-en.png)
 

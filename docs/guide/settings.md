@@ -1,14 +1,27 @@
 # Settings
 
-The default settings suit most NAS devices. This page explains what you can adjust. The **i** next to each setting in AutoBan shows a short explanation, too.
+The default settings suit most NAS devices. This page shows where to find things and what you can adjust.
 
-![AutoBan settings with the Advanced section open](/img/advanced-en.png)
+## Layout {#overview}
+
+![The overview in AutoBan](/img/overview-en.png)
+
+| Tab | Content |
+|---|---|
+| **Overview** | The current state at a glance and the history as a chart. This is where you start a single run and turn the schedule on or off. |
+| **Settings** | Lists, interval, filters and notifications. |
+| **Website protection** | Protection for Web Station and the reverse proxy, and the counter for connection attempts. Routers with SRM don't have this tab. |
+| **System** | Runs, backups, help and log. |
 
 ## Basics
 
+You find these on the **Settings** tab. The **i** next to each setting shows a short explanation. Changes only take effect when you click **Save**.
+
+![AutoBan settings with the Advanced section open](/img/advanced-en.png)
+
 | Setting | Default | Meaning |
 |---|---|---|
-| **Schedule enabled** | on | Imports the lists automatically. When off, AutoBan only runs when you click **Run once**. |
+| **Schedule enabled** | on | Imports the lists automatically. When off, AutoBan only runs when you click **Run once**. You can also turn it on and off on the **Overview** tab. |
 | **Interval** | 30 minutes | Time between two imports, from 5 minutes to 24 hours. blocklist.de updates its list every 30 minutes, so shorter intervals rarely help. |
 | **Remove IP after days** | 7 | Imported addresses expire after this time. If an address is still on the list then, it is renewed. `0` blocks permanently. |
 | **blocklist.de type** | all | The full list, or just certain kinds of attack, such as `ssh` and `mail`. You can select several types. `all` already contains the other lists, only `strongips` adds more addresses. |
@@ -40,19 +53,19 @@ IP addresses change hands. An address used for an attack today may belong to som
 
 Enter countries as two-letter codes separated by commas, for example `DE,AT,CH`. You can find all codes in the [ISO country list](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2#Officially_assigned_code_elements). Some differ from what you might expect: the United Kingdom, for example, is `GB`, not `UK`. `blockonly` makes sense together with the firewall. [Keeping large lists small](/guide/lists#keep-it-small) shows how.
 
-## Runs
+## Runs {#runs}
 
-The chart shows the total number of blocked addresses, the size of the list and the additions for each day. The table lists the individual runs.
+The chart on the **Overview** tab shows the total number of blocked addresses, the size of the list and the additions for each day. The individual runs of today and yesterday are on the **System** tab. AutoBan combines older ones into daily values.
 
-![Chart and table of recent runs](/img/runs-en.png)
+![The System tab with runs, backups, help and log](/img/system-en.png)
 
 ## Protecting websites {#web-protection}
 
-Only on NAS devices with DSM 6 and 7: Under **Protection for Web Station and the reverse proxy**, you also apply the block list to your websites and to containers behind the reverse proxy. **Connection attempts from blocked addresses** can count how often blocked addresses try to reach you. Both are off by default. [How it works](/guide/web-protection)
+Only on NAS devices with DSM 6 and 7: On the **Website protection** tab, you can also apply the block list to your websites and to containers behind the reverse proxy. **Connection attempts from blocked addresses** can count how often blocked addresses try to reach you. Both are off by default. [How it works](/guide/web-protection)
 
 ## Backups {#backups}
 
-Before each import, AutoBan backs up the block list. Backups from different points in time are available, from the original state before the first import to the last hour. Select one and click **Restore**. This replaces the current block list.
+Before each import, AutoBan backs up the block list. Backups from different points in time are available, from the original state before the first import to the last hour. Select one on the **System** tab and click **Restore**. This replaces the current block list.
 
 **Clear block list** deletes all blocked addresses, including those you or DSM added. Allowed addresses are kept.
 
