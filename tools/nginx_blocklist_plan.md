@@ -311,7 +311,8 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 - **Nur der Hauptprozess von nginx stirbt, DSM 6:** Die Arbeitsprozesse laufen verwaist weiter und halten die Ports, nginx kann nicht neu starten, auch nicht durch DSM. DSM bleibt erreichbar, die alten Regeln gelten in ihnen aber weiter, auch nach dem Abschalten. Der Helper beendet sie jetzt, wenn die Konfiguration gültig ist, und startet nginx neu.
 - **Geänderter Helper, DSM 7.4.1 mit 1.2.5.26 (01.01.2027):** `nginx_guard_test.sh` 31 von 31, `hit_device_test.sh` 12 von 12, `guard_device_test.sh` 14 von 14 bestanden.
 - **Regeldatei verschwindet, während nginx die Konfiguration liest:** Genau dann scheitert `nginx -t` einmal („No such file or directory“), gleich danach ist die Konfiguration wieder gültig. Aufgefallen in einem Lauf von `nginx_guard_test.sh`, sehr wahrscheinlich weil der Wächter des installierten Pakets zugleich die Testregeln entfernte. Der Test hält das Paket jetzt an. Mit ständigem Anlegen und Löschen nachgestellt: 68 von 925 Prüfungen. Abbrüche des Helpers allein: über 200 ohne Fehler.
-- Offen: Reset (Nr. 5) und DSM-Update (Nr. 14).
+- **Nr. 14, Upgrade von DSM 6.2.4 auf 7.0.1 bei aktivem Schutz und Zähler (01.01.2027):** bestanden. DSM 7 stoppt das DSM-6-Paket, kein Prozess und keine Regel bleibt übrig, DSM und Webseiten sind frei. Gefunden: Einstellungen, Verlauf und Sicherungen blieben in `etc` zurück, das DSM-7-Paket begann mit leeren Daten. `postinst` zieht sie jetzt nach `var` um. Mit 1.2.5.28 wiederholt: alles erhalten, Zähler sofort wieder aktiv, Regeln gut 5 Minuten nach dem Start des Pakets.
+- Offen: Reset (Nr. 5) und DSM-Update innerhalb von DSM 7 (Nr. 14).
 
 ## Notausgang für Nutzer
 

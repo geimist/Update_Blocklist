@@ -37,6 +37,10 @@ If you used `update_blocklist.sh` in Task Scheduler until now, disable or delete
 
 Install the new SPK file over the existing version, or update in Package Center using the [package source](/download#package-source). Your settings and history are kept.
 
+## From DSM 6 to DSM 7 {#dsm-7}
+
+After the DSM upgrade the package for DSM 6 stays stopped. [Download](/download) the file for DSM 7 and install it over the old package. Do not uninstall the old one first, because that deletes your settings, history and backups.
+
 ## Uninstall
 
 Remove AutoBan in Package Center. On a NAS, this also deletes the settings, history and backups. On a router, you choose whether to keep them.

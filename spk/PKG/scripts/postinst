@@ -6,6 +6,15 @@ DSM=$(/usr/syno/bin/synogetkeyvalue /etc.defaults/VERSION major)
 VAR="${SYNOPKG_PKGVAR:-/var/packages/${SYNOPKG_PKGNAME}/var}"
 [ "$DSM" -lt 7 ] && VAR="/var/packages/${SYNOPKG_PKGNAME}/etc"
 DEST="${SYNOPKG_PKGDEST:-/var/packages/${SYNOPKG_PKGNAME}/target}"
+# The DSM 6 package keeps its data in etc. After an upgrade to DSM 7 it is still there,
+# but var is a new, empty folder. Take the data along before anything is created in var.
+OLD="/var/packages/${SYNOPKG_PKGNAME}/etc"
+if [ "$DSM" -ge 7 ] && [ -f "$OLD/app.db" ] && [ ! -e "$VAR/app.db" ]; then
+    mkdir -p "$VAR"
+    for item in db_backups log app.db-journal app.db-wal app.db; do
+        [ -e "$OLD/$item" ] && [ ! -e "$VAR/$item" ] && mv "$OLD/$item" "$VAR/$item"
+    done
+fi
 mkdir -p "$VAR/log" "$VAR/db_backups" "$VAR/tmp" "$VAR/perf"
 chmod 755 "$DEST/ui/index.cgi" "$DEST"/bin/ui-bin/ab-api-* "$DEST"/bin/helper/ab-helper-* 2>/dev/null || true
 if [ -f "$DEST/share/schema.sql" ]; then

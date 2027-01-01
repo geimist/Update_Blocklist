@@ -37,6 +37,10 @@ Hast du bisher `update_blocklist.sh` im Aufgabenplaner genutzt, deaktiviere oder
 
 Installiere die neue SPK-Datei über die vorhandene Version oder aktualisiere im Paket-Zentrum über die [Paketquelle](/de/download#package-source). Einstellungen und Verlauf bleiben erhalten.
 
+## Von DSM 6 auf DSM 7 {#dsm-7}
+
+Nach dem DSM-Upgrade bleibt das Paket für DSM 6 gestoppt. Lade die Datei für DSM 7 [herunter](/de/download) und installiere sie über das alte Paket. Deinstalliere das alte nicht vorher, denn dabei werden Einstellungen, Verlauf und Sicherungen gelöscht.
+
 ## Deinstallieren
 
 Entferne AutoBan im Paket-Zentrum. Auf einem NAS werden dabei auch Einstellungen, Verlauf und Sicherungen gelöscht. Auf einem Router wählst du, ob sie erhalten bleiben.
