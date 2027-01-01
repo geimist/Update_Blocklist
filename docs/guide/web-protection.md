@@ -2,6 +2,8 @@
 
 DSM does not apply its block list to Web Station and the reverse proxy. Blocked addresses can still reach websites and containers there. AutoBan can close this gap if you want: blocked addresses then get nothing but an error page (403).
 
+This applies to all Web Station pages, whether they are served by nginx or Apache. Allowing an address in an `.htaccess` file does not lift the block.
+
 The protection is off by default. It is available for NAS devices with DSM 6 and 7, not for routers with SRM.
 
 ![The protection is active](/img/protect-en.png)

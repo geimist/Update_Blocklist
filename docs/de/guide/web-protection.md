@@ -2,6 +2,8 @@
 
 DSM wendet seine Blockliste nicht auf Web Station und den Reverse Proxy an. Gesperrte Adressen erreichen Webseiten und Container dort weiterhin. AutoBan kann diese Lücke auf Wunsch schließen: Gesperrte Adressen bekommen dann nur noch eine Fehlerseite (403).
 
+Das gilt für alle Seiten der Web Station, egal ob nginx oder Apache sie ausliefert. Eine Freigabe in einer `.htaccess`-Datei hebt die Sperre nicht auf.
+
 Der Schutz ist standardmäßig aus. Es gibt ihn für NAS mit DSM 6 und 7, nicht für Router mit SRM.
 
 ![Der Schutz ist aktiv](/img/protect-de.png)
