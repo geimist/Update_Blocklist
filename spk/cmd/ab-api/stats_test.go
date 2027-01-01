@@ -29,3 +29,23 @@ func TestStatsLastDay(t *testing.T) {
 		t.Fatalf("with days: %s", out)
 	}
 }
+
+// With an interval of 5 minutes two days have up to 576 runs, the list shows all of them.
+func TestStatsAllRuns(t *testing.T) {
+	e := newHitsEnv(t)
+	db, err := e.s.db()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<576)
+		INSERT INTO runs(started_at, duration_ms, online_count, diffs, added, expired, geoip_skip, count_before, count_after, status, message)
+		SELECT 1000+i*300, 0, 0, 0, 0, 0, 0, 0, 0, 'ok', '' FROM n`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	w := httptest.NewRecorder()
+	e.s.handleStats(w, httptest.NewRequest("GET", "/?action=stats", nil))
+	if n := strings.Count(w.Body.String(), `"started_at"`); n != 576 {
+		t.Fatalf("%d runs instead of 576", n)
+	}
+}

@@ -391,7 +391,7 @@ func (s *server) handleStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer db.Close()
-	runs, err := appdb.Runs(db, 50)
+	runs, err := appdb.Runs(db, 1000)
 	if err != nil {
 		writeErr(w, err)
 		return

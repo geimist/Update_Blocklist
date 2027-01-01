@@ -35,11 +35,11 @@ type protection struct {
 	OffAt     int64  `json:"off_at"`
 	Remaining int64  `json:"remaining"`
 	// Active tells whether the rules are in place right now, also while pending
-	Active    bool   `json:"active"`
-	Guard     bool   `json:"guard"`
-	Autoblock bool   `json:"autoblock"`
-	Rules     int64  `json:"rules"`
-	MaxRules  int64  `json:"max_rules"`
+	Active    bool  `json:"active"`
+	Guard     bool  `json:"guard"`
+	Autoblock bool  `json:"autoblock"`
+	Rules     int64 `json:"rules"`
+	MaxRules  int64 `json:"max_rules"`
 	// Entries of the block list, and how many of them the rules cover. Fewer
 	// means that the list was shortened, because the device is too slow for it.
 	Entries   int64  `json:"entries"`

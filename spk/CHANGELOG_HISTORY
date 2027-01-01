@@ -5,6 +5,7 @@
     ● After an update the new features are introduced once
     ● Redesigned history chart with explanations for each color
     ● The overview now explains why more addresses are blocked than the lists currently contain
+    ● The list of runs now shows all runs of today and yesterday, no longer only the last 50
     ● AutoBan now warns and asks before imported addresses are blocked permanently (expiry 0 days), because such entries never expire, even if the setting is changed later
     ● The question whether AutoBan works is now only shown at the top in beta versions. The answer can still be changed in the advanced settings
     ● Bug fix for the wrong UI language with some browser languages (Japanese, Spanish, Norwegian, Brazilian Portuguese and Traditional Chinese), if the display language in DSM follows the browser

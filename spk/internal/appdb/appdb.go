@@ -158,10 +158,9 @@ func State(db *sql.DB) (map[string]string, error) {
 	return out, rows.Err()
 }
 
+// Runs returns the newest single runs. FoldDays keeps those of today and yesterday,
+// up to 576 with the shortest interval of 5 minutes.
 func Runs(db *sql.DB, limit int) ([]Run, error) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
 	rows, err := db.Query(`SELECT id, started_at, duration_ms, online_count, diffs, added,
 		expired, geoip_skip, count_before, count_after, status, message
 		FROM runs ORDER BY id DESC LIMIT ?`, limit)
