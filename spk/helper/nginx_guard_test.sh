@@ -106,15 +106,28 @@ go "$H" nginx-check;                              t "auto block back on" "0 ok 4
 
 KILLED=1
 kill -9 "$(cat /run/nginx.pid)"; sleep 1; up;     t "nginx killed, comes back with the rules" "403" "$(web $BLOCKED)"
+# On DSM 6 the workers can outlive the killed master, with the old rules and all ports.
+go "$H" nginx-remove; up;                         t "master killed: removed rules are really gone" "0 removed 200" "$RC $REASON $(web $BLOCKED)"
+go "$H" nginx-apply;                              t "apply after that" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
 packages_back
 # A killed nginx leaves its unix socket behind and cannot start again as long as it exists.
 echo "server { listen unix:$SOCK; }" > $BAD; "$H" nginx-remove >/dev/null 2>&1; "$H" nginx-apply >/dev/null 2>&1
+[ -e /run/autoban/list.conf ] || { echo "FAIL  no rules before the next step"; fail=$((fail + 1)); }
 echo 'deny broken' >> /run/autoban/list.conf
 KILLED=1; killall -9 nginx; sleep 2
 go "$H" nginx-check; up;                          t "nginx killed, list damaged, socket left behind" "yes" "$(clean && echo yes)"
+# DSM 6 starts nginx with a minimal config then. The helper must bring back the normal one.
+                                                  t "websites are back as well" "200" "$(web $BLOCKED)"
 rm -f $BAD
 packages_back
 go "$H" nginx-apply;                              t "apply after that" "0 ok" "$RC $REASON"
+
+# The same without the socket: DSM restarts nginx by itself before the helper looks.
+echo 'deny broken' >> /run/autoban/list.conf
+KILLED=1; killall -9 nginx; sleep 5
+go "$H" nginx-check; up;                          t "nginx restarted by DSM with a damaged list" "yes 200" "$(clean && echo yes) $(web $BLOCKED)"
+packages_back
+go "$H" nginx-apply;                              t "apply after that" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
 
 echo 'broken' > $BAD
 row 203.0.113.10 0 1 0 ''

@@ -305,7 +305,11 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 - **Nach einem Absturz von nginx kann DSM selbst etwa 90 s fehlen, auch ohne AutoBan.** systemd beendet vor dem Neustart erst alle abhängigen Pakete, und `pkg-WebStation-fcgiwrap` ignoriert das Stoppsignal manchmal bis zum Timeout (einmal beobachtet auf DSM 7.4.1).
 - **Nr. 13, DSM 7.4.1 mit 1.2.5.22 (01.01.2027):** bestanden. Paketordner umbenannt, Neustart: DSM nach 38 s erreichbar, 0 Regeln in nginx. Nach dem Zurückbenennen und Starten war der Schutz von selbst wieder aktiv.
 - **Nr. 18, DSM 7.4.1 mit 1.2.5.22 (01.01.2027):** bestanden. Gesperrte Adresse bekommt beim Eintrag ohne Profil 403, beim Eintrag mit Profil gilt nur das Profil. Ein Profil, das nur Zulassungen enthält, sperrt niemanden. Steht jetzt in der Doku.
-- Offen: Reset (Nr. 5) und DSM-Update (Nr. 14), auf DSM 6 auch Nr. 13 und 18.
+- **Nr. 13, DSM 6.2.4 mit 1.2.5.24 (01.01.2027):** bestanden. DSM nach 67 s erreichbar, 0 Regeln. Nach dem Zurückbenennen war der Schutz nach 379 s von selbst wieder aktiv.
+- **Nr. 18, DSM 6.2.4 mit 1.2.5.24 (01.01.2027):** bestanden, gleiches Ergebnis wie auf DSM 7.
+- **Notbetrieb von nginx, DSM 6.2.4 (01.01.2027):** Ist die Regelliste beschädigt und nginx startet neu, nimmt DSM eine Minimalkonfiguration (`nginx.conf.default`): nur Port 5000, kein HTTPS, keine Webseiten. Ein Reload ändert das nicht. Der Helper erkennt das jetzt, entfernt die Regeln und startet nginx einmal neu. `nginx_guard_test.sh` prüft es, 31 von 31 bestanden. Auf DSM 7 noch zu wiederholen.
+- **Nur der Hauptprozess von nginx stirbt, DSM 6:** Die Arbeitsprozesse laufen verwaist weiter und halten die Ports, nginx kann nicht neu starten, auch nicht durch DSM. DSM bleibt erreichbar, die alten Regeln gelten in ihnen aber weiter, auch nach dem Abschalten. Der Helper beendet sie jetzt, wenn die Konfiguration gültig ist, und startet nginx neu.
+- Offen: Reset (Nr. 5) und DSM-Update (Nr. 14).
 
 ## Notausgang für Nutzer
 

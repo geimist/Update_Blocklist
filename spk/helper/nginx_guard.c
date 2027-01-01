@@ -267,6 +267,31 @@ static pid_t nginx_pid(void)
     return strncmp(comm, "nginx", 5) == 0 ? (pid_t)pid : 0;
 }
 
+/*
+ * 1 = DSM could not use its config when nginx started and took a minimal one. Then only
+ * the plain DSM port answers, without HTTPS and websites. A reload does not change that.
+ */
+static int emergency_mode(void)
+{
+    char path[64], buf[1024];
+    size_t n, i;
+    pid_t pid = nginx_pid();
+    FILE *f;
+    if (pid == 0)
+        return 0;
+    snprintf(path, sizeof path, "/proc/%ld/cmdline", (long)pid);
+    f = fopen(path, "r");
+    if (f == NULL)
+        return 0;
+    n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    for (i = 0; i < n; i++)
+        if (buf[i] == '\0')
+            buf[i] = ' ';
+    buf[n] = '\0';
+    return strstr(buf, "/nginx.conf.default ") != NULL;
+}
+
 /* DSM 7 starts nginx with -c, DSM 6 uses the default path. */
 static void find_main_conf(void)
 {
@@ -938,6 +963,67 @@ static int reload(void)
     return -1;
 }
 
+/* Sends a signal to the nginx workers that no longer have a master. Returns their number. */
+static int signal_orphans(int sig)
+{
+    struct stat bin, exe;
+    struct dirent *e;
+    int n = 0;
+    DIR *d = stat(nginx_bin, &bin) == 0 ? opendir("/proc") : NULL;
+    if (d == NULL)
+        return 0;
+    while ((e = readdir(d)) != NULL) {
+        char path[300], buf[1024], *p;
+        long pid = atol(e->d_name), ppid;
+        size_t len;
+        FILE *f;
+        if (pid <= 1)
+            continue;
+        snprintf(path, sizeof path, "/proc/%ld/exe", pid);
+        /* nginx in a container has another file and another parent */
+        if (stat(path, &exe) != 0 || exe.st_ino != bin.st_ino || exe.st_dev != bin.st_dev)
+            continue;
+        snprintf(path, sizeof path, "/proc/%ld/stat", pid);
+        f = fopen(path, "r");
+        if (f == NULL)
+            continue;
+        len = fread(buf, 1, sizeof buf - 1, f);
+        fclose(f);
+        buf[len] = '\0';
+        p = strrchr(buf, ')');
+        if (p == NULL || sscanf(p, ") %*c %ld", &ppid) != 1 || ppid != 1)
+            continue;
+        snprintf(path, sizeof path, "/proc/%ld/cmdline", pid);
+        f = fopen(path, "r");
+        if (f == NULL)
+            continue;
+        len = fread(buf, 1, sizeof buf - 1, f);
+        fclose(f);
+        buf[len] = '\0';
+        if (strncmp(buf, "nginx: worker process", 21) == 0 && kill((pid_t)pid, sig) == 0)
+            n++;
+    }
+    closedir(d);
+    return n;
+}
+
+/*
+ * On DSM 6 the workers outlive a crashed master. They keep the ports, so nginx cannot
+ * start, and they keep our old rules. Only called if the config is fine, because they
+ * still serve the DSM interface.
+ */
+static void end_orphans(void)
+{
+    int i;
+    if (signal_orphans(SIGTERM) == 0)
+        return;
+    note("ended the workers that a crashed nginx left behind");
+    for (i = 0; i < 30 && signal_orphans(0) > 0; i++)
+        nap(100);
+    if (i == 30)
+        signal_orphans(SIGKILL);
+}
+
 static int nginx_gone(void)
 {
     int i;
@@ -1010,11 +1096,22 @@ static void forget_rules(void)
             return;
         }
         note("nginx was not running, starting it");
-        /* a crashed nginx cannot start again as long as its old sockets exist */
+        if (config_ok(main_conf, 1))
+            end_orphans();
         free_stale_sockets();
         done = service("start") == 0;
     } else if (!config_ok(main_conf, 1)) {
         note("another file breaks the nginx config, no reload");
+    } else if (emergency_mode() && !shutting_down()) {
+        /* Our rules may be the reason. Only once: without our files nobody gets here again. */
+        note("DSM runs nginx with its emergency config, restarting it");
+        /* nginx cannot start as long as sockets of the crashed one exist */
+        free_stale_sockets();
+        done = service("restart") == 0 && !nginx_gone();
+        if (!done && nginx_gone()) {
+            free_stale_sockets();
+            done = service("start") == 0 && !nginx_gone();
+        }
     } else {
         done = reload() == 0;
     }
@@ -1426,7 +1523,7 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
         return off("no_nginx_hook");
     if (!autoblock_on())
         return off("autoblock_off");
-    if (nginx_gone())
+    if (nginx_gone() || emergency_mode())
         return off("nginx_not_running");
     installed = exists(CONF_HTTP) && exists(CONF_DSM) && exists(LIST);
     look(db, &seen); /* before the list is read, so that a later change is noticed */
