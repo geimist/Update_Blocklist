@@ -91,6 +91,8 @@
   "lang_help_source_url": "Ana listenin adresi. Varsayılan, seçilen blocklist.de listesidir.",
   "lang_help_extra_sources": "Başka listeler, satır başına bir http veya https adresi. Hatalı ek kaynak çalıştırmayı durdurmaz.",
   "lang_help_delete_after": "İçe aktarılan adresler bu kadar gün sonra kaldırılır.\n0: kalıcı olarak bırak.",
+  "lang_forever_warn": "0 değerinde içe aktarılan adreslerin süresi hiç dolmaz. Değeri sonradan değiştirseniz bile, engelleme listesini temizleyene kadar engelli kalırlar. Liste sürekli büyür ve IP adresleri el değiştirir. 7 gün önerilir.",
+  "lang_forever_ask": "İçe aktarılan adresler gerçekten kalıcı olarak engellensin mi?",
   "lang_help_loglevel": "0: yalnız hatalar.\n1: kısa bilgi.\n2: ayrıca ayrıntılar.",
   "lang_help_scheduler": "Otomatik içe aktarmayı açar. Kapalı: zamanlama yeniden açılana veya «Bir kez çalıştır» seçilene kadar hiçbir kaynak sorgulanmaz.",
   "lang_help_geoip_mode": "off: GeoIP filtresi yok, tüm adresler alınır.\nblockonly: yalnız belirtilen ülkelerin adresleri kalır.\nblockother: belirtilen ülkelerin adresleri atlanır, diğerleri kalır.",

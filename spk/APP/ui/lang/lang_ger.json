@@ -91,6 +91,8 @@
   "lang_help_source_url": "Adresse der Hauptliste. Voreingestellt ist die gewählte blocklist.de-Liste.",
   "lang_help_extra_sources": "Weitere Listen, eine http- oder https-Adresse pro Zeile. Eine fehlerhafte Zusatzquelle bricht den Lauf nicht ab.",
   "lang_help_delete_after": "Nach so vielen Tagen werden die importierten Adressen wieder entfernt.\n0: dauerhaft stehen lassen.",
+  "lang_forever_warn": "Mit 0 laufen importierte Adressen nie ab. Sie bleiben auch gesperrt, wenn du den Wert später änderst, bis du die Blockliste leerst. Die Liste wächst immer weiter, und IP-Adressen wechseln den Besitzer. Empfohlen sind 7 Tage.",
+  "lang_forever_ask": "Importierte Adressen wirklich dauerhaft sperren?",
   "lang_help_loglevel": "0: zeigt nur Fehler.\n1: Kurzinfo.\n2: zusätzlich Details.",
   "lang_help_scheduler": "Schaltet den automatischen Import ein. Aus bedeutet: es wird keine Quelle abgefragt, bis der Zeitplan wieder an ist oder du „Einmal ausführen“ wählst.",
   "lang_help_geoip_mode": "off: kein GeoIP-Filter, alle Adressen werden übernommen.\nblockonly: nur Adressen aus den genannten Ländern bleiben.\nblockother: Adressen aus den genannten Ländern werden ausgelassen, alle anderen bleiben.\nDie Länder kommen aus den DSM-Bereichsdateien unter /var/db/geoip-database/xt_geoip/.",

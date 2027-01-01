@@ -91,6 +91,8 @@
   "lang_help_source_url": "Endereço da lista principal. O padrão é a lista blocklist.de escolhida.",
   "lang_help_extra_sources": "Outras listas, um endereço http ou https por linha. Uma fonte adicional com erro não interrompe a execução.",
   "lang_help_delete_after": "Os endereços importados são removidos após este número de dias.\n0: mantê-los permanentemente.",
+  "lang_forever_warn": "Com 0, os endereços importados nunca expiram. Eles continuam bloqueados mesmo que você altere o valor depois, até você limpar a lista de bloqueio. A lista não para de crescer, e os endereços IP mudam de dono. O recomendado são 7 dias.",
+  "lang_forever_ask": "Bloquear mesmo os endereços importados de forma permanente?",
   "lang_help_loglevel": "0: somente erros.\n1: resumo breve.\n2: também detalhes.",
   "lang_help_scheduler": "Ativa a importação automática. Desligado: nenhuma fonte é consultada até o agendamento voltar a ficar ativo ou você escolher «Executar uma vez».",
   "lang_help_geoip_mode": "off: sem filtro GeoIP, todos os endereços são importados.\nblockonly: só permanecem endereços dos países indicados.\nblockother: os endereços dos países indicados são omitidos, todos os outros permanecem.",

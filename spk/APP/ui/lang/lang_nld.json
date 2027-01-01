@@ -91,6 +91,8 @@
   "lang_help_source_url": "Adres van de hoofdlijst. Standaard is de gekozen blocklist.de-lijst.",
   "lang_help_extra_sources": "Verdere lijsten, één http- of https-adres per regel. Een foutieve extra bron breekt de uitvoering niet af.",
   "lang_help_delete_after": "Geïmporteerde adressen worden na zoveel dagen verwijderd.\n0: blijvend laten staan.",
+  "lang_forever_warn": "Met 0 verlopen geïmporteerde adressen nooit. Ze blijven geblokkeerd, ook als je de waarde later wijzigt, totdat je de blokkeerlijst leegmaakt. De lijst blijft groeien en IP-adressen wisselen van eigenaar. 7 dagen wordt aanbevolen.",
+  "lang_forever_ask": "Geïmporteerde adressen echt permanent blokkeren?",
   "lang_help_loglevel": "0: alleen fouten.\n1: korte info.\n2: ook details.",
   "lang_help_scheduler": "Schakelt de automatische import in. Uit betekent: er wordt geen bron opgevraagd tot het schema weer aan staat of u «Eén keer uitvoeren» kiest.",
   "lang_help_geoip_mode": "off: geen GeoIP-filter, alle adressen worden overgenomen.\nblockonly: alleen adressen uit de genoemde landen blijven.\nblockother: adressen uit de genoemde landen worden weggelaten, alle andere blijven.",

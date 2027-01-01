@@ -432,8 +432,15 @@ function formChanged() {
   return savedForm !== "" && JSON.stringify(readForm()) !== savedForm;
 }
 
+/* 0 days: imported entries stay for good. AutoBan never touches permanent entries
+   again, because they could also come from the user or from DSM. */
+function keepsForever(data) {
+  return data.delete_ip_after !== "" && Number(data.delete_ip_after) === 0;
+}
+
 function drawUnsaved() {
   const changed = formChanged();
+  document.getElementById("forever-warn").hidden = !keepsForever(readForm());
   document.getElementById("unsaved").hidden = !changed;
   markTab("settings", changed ? "mark" : "");
 }
@@ -1400,7 +1407,14 @@ async function refresh(discard) {
 
 document.getElementById("settings").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const sent = JSON.stringify(readForm());
+  const data = readForm();
+  const sent = JSON.stringify(data);
+  // Ask only when the value changes to 0, not on every later save.
+  if (keepsForever(data) && !(savedForm && keepsForever(JSON.parse(savedForm)))
+    && !confirm(t("lang_forever_ask") + "\n\n" + t("lang_forever_warn"))) {
+    document.getElementById("settings").elements.delete_ip_after.focus();
+    return;
+  }
   try {
     await api("settings", {
       method: "POST",

@@ -217,6 +217,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 18px; }
   border-radius: 12px;
   line-height: 1.5;
 }
+.forever-warn { grid-column: 1 / -1; }
 .protect-state {
   display: flex;
   gap: 10px;

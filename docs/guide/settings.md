@@ -30,6 +30,8 @@ You find these on the **Settings** tab. The **i** next to each setting shows a s
 
 ::: warning Permanent blocks
 IP addresses change hands. An address used for an attack today may belong to someone else next week. That is why we recommend an expiry time.
+
+Addresses imported with `0` never expire, not even if you change the value later. AutoBan cannot tell them from blocks that you or DSM added, so it leaves them alone. To get rid of them, first change the value and save. Then click **Clear block list** on the **System** tab and **Run once** on the **Overview** tab. This also deletes blocks that you or DSM added.
 :::
 
 ## Advanced

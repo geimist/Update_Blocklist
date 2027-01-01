@@ -91,6 +91,8 @@
   "lang_help_source_url": "Adresse til hovedlisten. Standard er den valgte blocklist.de-listen.",
   "lang_help_extra_sources": "Flere lister, én http- eller https-adresse per linje. En feilende ekstra kilde avbryter ikke kjøringen.",
   "lang_help_delete_after": "Importerte adresser fjernes etter så mange dager.\n0: behold dem permanent.",
+  "lang_forever_warn": "Med 0 utløper importerte adresser aldri. De forblir blokkert selv om du endrer verdien senere, til du tømmer blokkeringslisten. Listen fortsetter å vokse, og IP-adresser bytter eier. 7 dager anbefales.",
+  "lang_forever_ask": "Vil du virkelig blokkere importerte adresser permanent?",
   "lang_help_loglevel": "0: bare feil.\n1: kort info.\n2: også detaljer.",
   "lang_help_scheduler": "Slår på den automatiske importen. Av betyr: ingen kilde hentes før tidsplanen er på igjen, eller du velger «Kjør én gang».",
   "lang_help_geoip_mode": "off: ingen GeoIP-filter, alle adresser tas med.\nblockonly: bare adresser fra de oppgitte landene beholdes.\nblockother: adresser fra de oppgitte landene utelates, alle andre beholdes.",

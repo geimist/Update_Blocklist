@@ -91,6 +91,8 @@
   "lang_help_source_url": "Address of the main list. The default is the selected blocklist.de list.",
   "lang_help_extra_sources": "Further lists, one http or https address per line. A failed extra source does not abort the run.",
   "lang_help_delete_after": "Imported addresses are removed after this many days.\n0: keep them permanently.",
+  "lang_forever_warn": "With 0, imported addresses never expire. They stay blocked even if you change the value later, until you clear the block list. The list keeps growing, and IP addresses change hands. 7 days are recommended.",
+  "lang_forever_ask": "Really block imported addresses permanently?",
   "lang_help_loglevel": "0: errors only.\n1: brief info.\n2: details as well.",
   "lang_help_scheduler": "Turns the automatic import on. Off means no source is queried until the schedule is on again or you choose Run once.",
   "lang_help_geoip_mode": "off: no GeoIP filter, all addresses are imported.\nblockonly: only addresses from the named countries are kept.\nblockother: addresses from the named countries are left out, all others are kept.\nCountries come from the DSM range files under /var/db/geoip-database/xt_geoip/.",

@@ -30,6 +30,8 @@ Du findest sie im Reiter **Einstellungen**. Das **i** neben jeder Einstellung ze
 
 ::: warning Dauerhaft sperren
 IP-Adressen wechseln den Besitzer. Eine Adresse, von der heute ein Angriff kommt, kann nächste Woche jemand anderem gehören. Deshalb empfehlen wir eine Ablaufzeit.
+
+Mit `0` importierte Adressen laufen nie ab, auch nicht, wenn du den Wert später änderst. AutoBan kann sie nicht von Sperren unterscheiden, die du oder DSM eingetragen haben, und lässt sie deshalb stehen. Willst du sie loswerden, stelle zuerst den Wert um und speichere. Klicke dann unter **System** auf **Blockliste leeren** und in der **Übersicht** auf **Einmal ausführen**. Das löscht auch Sperren, die du oder DSM eingetragen haben.
 :::
 
 ## Erweitert

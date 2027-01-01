@@ -91,6 +91,8 @@
   "lang_help_source_url": "A főlista címe. Alapértelmezés a kiválasztott blocklist.de-lista.",
   "lang_help_extra_sources": "További listák, soronként egy http- vagy https-cím. A hibás kiegészítő forrás nem szakítja meg a futást.",
   "lang_help_delete_after": "Az importált címek ennyi nap után törlődnek.\n0: véglegesen maradjanak.",
+  "lang_forever_warn": "0 érték esetén az importált címek soha nem járnak le. Akkor is tiltva maradnak, ha később módosítja az értéket, amíg ki nem üríti a tiltólistát. A lista folyamatosan nő, az IP-címek pedig gazdát cserélnek. 7 nap ajánlott.",
+  "lang_forever_ask": "Valóban véglegesen tiltja az importált címeket?",
   "lang_help_loglevel": "0: csak hibák.\n1: rövid információ.\n2: részletek is.",
   "lang_help_scheduler": "Bekapcsolja az automatikus importálást. Kikapcsolva: nem kérdez le forrást, amíg az ütemezés újra be nincs kapcsolva, vagy a «Futtatás egyszer» lehetőséget nem választja.",
   "lang_help_geoip_mode": "off: nincs GeoIP-szűrő, minden cím átvételre kerül.\nblockonly: csak a megadott országok címei maradnak.\nblockother: a megadott országok címei kimaradnak, az összes többi marad.",

@@ -91,6 +91,8 @@
   "lang_help_source_url": "主列表的地址。默认是所选的 blocklist.de 列表。",
   "lang_help_extra_sources": "其他列表，每行一个 http 或 https 地址。某个附加来源失败不会中断本次运行。",
   "lang_help_delete_after": "导入的地址会在这么多天后移除。\n0: 永久保留。",
+  "lang_forever_warn": "设为 0 时，导入的地址永不过期。即使以后更改此值，在清空封锁列表之前它们仍会被封锁。列表会不断变长，而 IP 地址会更换使用者。建议设为 7 天。",
+  "lang_forever_ask": "确定要永久封锁导入的地址？",
   "lang_help_loglevel": "0: 仅错误。\n1: 简要信息。\n2: 另含详细信息。",
   "lang_help_scheduler": "开启自动导入。关闭表示：在重新开启计划或选择「运行一次」之前，不会查询任何来源。",
   "lang_help_geoip_mode": "off: 无 GeoIP 过滤，导入全部地址。\nblockonly: 只保留所列国家/地区的地址。\nblockother: 跳过所列国家/地区的地址，保留其余地址。",

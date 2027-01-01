@@ -91,6 +91,8 @@
   "lang_help_source_url": "Adresa hlavního seznamu. Výchozí je zvolený seznam blocklist.de.",
   "lang_help_extra_sources": "Další seznamy, jedna adresa http nebo https na řádek. Chybný další zdroj nepřeruší běh.",
   "lang_help_delete_after": "Importované adresy se po tolika dnech odstraní.\n0: ponechat trvale.",
+  "lang_forever_warn": "Při hodnotě 0 importované adresy nikdy nevyprší. Zůstanou blokované, i když hodnotu později změníte, dokud seznam blokování nevymažete. Seznam stále roste a IP adresy mění majitele. Doporučeno je 7 dní.",
+  "lang_forever_ask": "Opravdu blokovat importované adresy trvale?",
   "lang_help_loglevel": "0: jen chyby.\n1: stručná informace.\n2: navíc podrobnosti.",
   "lang_help_scheduler": "Zapne automatický import. Vypnuto: žádný zdroj se nedotazuje, dokud plán znovu nezapnete nebo nezvolíte «Spustit jednou».",
   "lang_help_geoip_mode": "off: bez filtru GeoIP, převezmou se všechny adresy.\nblockonly: zůstanou jen adresy z uvedených zemí.\nblockother: adresy z uvedených zemí se vynechají, všechny ostatní zůstanou.",

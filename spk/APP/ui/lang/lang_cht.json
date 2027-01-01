@@ -91,6 +91,8 @@
   "lang_help_source_url": "主要清單的位址。預設是所選的 blocklist.de 清單。",
   "lang_help_extra_sources": "其他清單，每行一個 http 或 https 位址。某個附加來源失敗不會中斷這次執行。",
   "lang_help_delete_after": "匯入的位址會在這麼多天後移除。\n0: 永久保留。",
+  "lang_forever_warn": "設為 0 時，匯入的位址永不過期。即使之後變更此值，在清空封鎖清單之前仍會被封鎖。清單會不斷變長，而 IP 位址會更換使用者。建議設為 7 天。",
+  "lang_forever_ask": "確定要永久封鎖匯入的位址？",
   "lang_help_loglevel": "0: 僅錯誤。\n1: 簡要資訊。\n2: 另含詳細資訊。",
   "lang_help_scheduler": "開啟自動匯入。關閉表示：在重新開啟排程或選擇「執行一次」之前，不會查詢任何來源。",
   "lang_help_geoip_mode": "off: 無 GeoIP 過濾，匯入全部位址。\nblockonly: 只保留所列國家/地區的位址。\nblockother: 略過所列國家/地區的位址，保留其餘位址。",

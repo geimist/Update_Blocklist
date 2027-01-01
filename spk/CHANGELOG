@@ -4,6 +4,7 @@
     ● New layout with tabs and an overview. The schedule can be started and stopped there as well
     ● After an update the new features are introduced once
     ● Redesigned history chart
+    ● AutoBan now warns and asks before imported addresses are blocked permanently (expiry 0 days), because such entries never expire, even if the setting is changed later
     ● The question whether AutoBan works is now only shown at the top in beta versions. The answer can still be changed in the advanced settings
     ● Bug fix for the wrong UI language with some browser languages (Japanese, Spanish, Norwegian, Brazilian Portuguese and Traditional Chinese), if the display language in DSM follows the browser
     ● Bug fix for restoring a backup, which now keeps the owner and the permissions of the block list database

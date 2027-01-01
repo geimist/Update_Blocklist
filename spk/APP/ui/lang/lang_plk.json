@@ -91,6 +91,8 @@
   "lang_help_source_url": "Adres listy głównej. Domyślnie jest to wybrana lista blocklist.de.",
   "lang_help_extra_sources": "Dalsze listy, jeden adres http lub https w wierszu. Błędne źródło dodatkowe nie przerywa uruchomienia.",
   "lang_help_delete_after": "Zaimportowane adresy są usuwane po tylu dniach.\n0: zostawić na stałe.",
+  "lang_forever_warn": "Przy wartości 0 zaimportowane adresy nigdy nie wygasają. Pozostają zablokowane także po późniejszej zmianie wartości, aż do wyczyszczenia listy blokowania. Lista stale rośnie, a adresy IP zmieniają właścicieli. Zalecane jest 7 dni.",
+  "lang_forever_ask": "Na pewno zablokować zaimportowane adresy na stałe?",
   "lang_help_loglevel": "0: tylko błędy.\n1: krótka informacja.\n2: dodatkowo szczegóły.",
   "lang_help_scheduler": "Włącza automatyczny import. Wyłączony: żadne źródło nie jest odpytywane, dopóki harmonogram nie zostanie włączony ponownie albo nie wybierzesz «Uruchom raz».",
   "lang_help_geoip_mode": "off: bez filtra GeoIP, wszystkie adresy są przejmowane.\nblockonly: zostają tylko adresy ze wskazanych krajów.\nblockother: adresy ze wskazanych krajów są pomijane, pozostałe zostają.",
