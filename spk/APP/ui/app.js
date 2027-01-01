@@ -1343,6 +1343,11 @@ setInterval(() => {
 let statusKey = "";
 let lastRunning = false;
 let scheduler = null; // unknown until the first answer
+let refreshing = false;
+
+function newestRunId() {
+  return latestRuns.reduce((id, run) => Math.max(id, run.id), 0);
+}
 
 async function refreshAfterRun() {
   const [stats, backups] = await Promise.all([
@@ -1395,7 +1400,12 @@ async function refreshStatus() {
   }
   document.getElementById("run").disabled = running;
   if (changed || switched) drawRunTiles();
-  if (changed && !running) refreshAfterRun().catch(() => {});
+  // Browsers slow down hidden tabs, so a short run can go unnoticed. Its number tells.
+  const missed = st.last_run !== undefined && st.last_run !== newestRunId();
+  if ((changed && !running) || (missed && !refreshing)) {
+    refreshing = true;
+    refreshAfterRun().catch(() => {}).finally(() => { refreshing = false; });
+  }
   return running;
 }
 

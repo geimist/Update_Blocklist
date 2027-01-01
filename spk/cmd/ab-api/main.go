@@ -471,14 +471,18 @@ func (s *server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	// Der Scheduler-Prozess läuft mit dem Paket weiter und überspringt Läufe,
 	// wenn die Einstellung aus ist. Die Anzeige folgt der Einstellung.
 	enabled := false
+	out := map[string]any{"running": running}
 	if db, err := s.db(); err == nil {
 		if vals, err := appdb.Settings(db); err == nil {
 			enabled = vals["scheduler_enabled"] == "1"
 		}
+		if id, err := appdb.LastRunID(db); err == nil {
+			out["last_run"] = id
+		}
 		_ = db.Close()
 	}
-	scheduler := enabled && pidAlive(filepath.Join(s.varDir, "scheduler.pid"), "autoban-scheduler")
-	writeJSON(w, http.StatusOK, map[string]bool{"running": running, "scheduler": scheduler})
+	out["scheduler"] = enabled && pidAlive(filepath.Join(s.varDir, "scheduler.pid"), "autoban-scheduler")
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *server) handleLog(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,7 @@
 # version 0.18 by geimist       03.12.2026 / DSM 7  ➜ GeoIP-Filter bleibt in einem Python-Lauf, ohne Shell-Schleife pro Adresse                 #
 # version 0.19 by geimist       28.12.2026 / DSM 7  ➜ several blocklist.de types can be combined (blocklist_typ, comma-separated)             #
 # version 0.20 by geimist       29.12.2026 / DSM 7  ➜ fix garbled extra source URLs if tr has no character classes (old BusyBox)              #
+# version 0.21 by geimist       02.01.2027 / DSM 7  ➜ wait for app.db while another part of AutoBan uses it, runs got lost before             #
 #################################################################################################################################################
 # One script for DSM 7, DSM 6 and SRM 1.x (DSM 5.2). The lines marked "SRM 1.x" are capability checks for the
 # older BusyBox (no comm, mktemp, readlink -f, tr classes, "date -d +N days", new-style timeout). They only act when the
@@ -179,12 +180,17 @@ trim_log() {
     tail -n 1000 "$LOG_FILE" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "$LOG_FILE"
 }
 
+# The UI, the guard and the counter use the same database, so wait until it is free.
+app_sql() {
+    sqlite3 -cmd '.timeout 10000' "$APP_DB" "$@"
+}
+
 init_app_db() {
     mkdir -p "${PKG_VAR}/log" "${PKG_VAR}/db_backups" "${PKG_VAR}/tmp" "${PKG_VAR}/perf"
     local existed=0
     [ -f "$APP_DB" ] && existed=1
     # Gleiches Schema wie spk/internal/appdb/schema.sql
-    sqlite3 "$APP_DB" <<'SQL'
+    app_sql <<'SQL'
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS runs (
@@ -226,9 +232,9 @@ INSERT OR IGNORE INTO state(key, value) VALUES
   ('fail_streak','0'),('success_streak','0'),('alert_state','0');
 SQL
     if [ "$existed" = 1 ]; then
-        sqlite3 "$APP_DB" "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','0');"
+        app_sql "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','0');"
     else
-        sqlite3 "$APP_DB" "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','1');"
+        app_sql "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','1');"
     fi
     # SRM 1.x runs this as root but ab-api (web UI) is not root and must still open app.db.
     # postinst sets the access there, so do not tighten it on every run.
@@ -236,12 +242,12 @@ SQL
 }
 
 setting_get() {
-    sqlite3 "$APP_DB" "SELECT value FROM settings WHERE key='$1';"
+    app_sql "SELECT value FROM settings WHERE key='$1';"
 }
 
 state_get() {
     local val
-    val=$(sqlite3 "$APP_DB" "SELECT value FROM state WHERE key='$1';")
+    val=$(app_sql "SELECT value FROM state WHERE key='$1';")
     if [[ "$val" =~ ^[0-9]+$ ]]; then
         printf '%s' "$val"
     else
@@ -253,17 +259,17 @@ state_set() {
     local key="$1" value="$2"
     [[ "$value" =~ ^[0-9]+$ ]] || return 1
     # DSM 6 liefert SQLite 3.10. UPSERT (ON CONFLICT DO UPDATE) gibt es erst ab 3.24.
-    sqlite3 "$APP_DB" "INSERT OR REPLACE INTO state(key,value) VALUES('${key}','${value}');"
+    app_sql "INSERT OR REPLACE INTO state(key,value) VALUES('${key}','${value}');"
 }
 
 state_get_text() {
-    sqlite3 "$APP_DB" "SELECT value FROM state WHERE key='$1';"
+    app_sql "SELECT value FROM state WHERE key='$1';"
 }
 
 state_set_text() {
     local key="$1" value="$2"
     value=${value//\'/\'\'}
-    sqlite3 "$APP_DB" "INSERT OR REPLACE INTO state(key,value) VALUES('${key}','${value}');"
+    app_sql "INSERT OR REPLACE INTO state(key,value) VALUES('${key}','${value}');"
 }
 
 telemetry_new_uuid() {
@@ -1200,7 +1206,7 @@ record_run() {
     message=$(sql_escape "$message")
     day=$(date +%Y-%m-%d)
     # Fensterfunktionen und UPSERT brauchen SQLite 3.25 bzw. 3.24. DSM 6 hat 3.10.
-    sqlite3 "$APP_DB" <<SQL
+    app_sql <<SQL || log WARN "the run could not be stored in the AutoBan database"
 INSERT INTO runs(started_at,duration_ms,online_count,diffs,added,expired,geoip_skip,count_before,count_after,status,message)
 VALUES(${STARTED},${dur},${online_count},${countofdiffs},${countadded},${CountExpiredIP},${skipByGeoIP},${countbefore},${countafter},'${status}','${message}');
 INSERT OR REPLACE INTO run_days(day, online_count, added, count_after)

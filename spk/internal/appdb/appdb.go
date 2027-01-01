@@ -183,6 +183,12 @@ func Runs(db *sql.DB, limit int) ([]Run, error) {
 	return out, rows.Err()
 }
 
+// LastRunID tells the UI whether there is a new run, 0 if there is none.
+func LastRunID(db *sql.DB) (id int64, err error) {
+	err = db.QueryRow(`SELECT ifnull(max(id), 0) FROM runs`).Scan(&id)
+	return id, err
+}
+
 func InsertRun(db *sql.DB, r Run) error {
 	_, err := db.Exec(`INSERT INTO runs(started_at, duration_ms, online_count, diffs, added,
 		expired, geoip_skip, count_before, count_after, status, message)

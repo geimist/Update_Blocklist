@@ -25,7 +25,7 @@ printf '%s\n' "$$" > "$PIDFILE"
 trap 'p=$(cat "$PIDFILE" 2>/dev/null); [ "$p" = "$$" ] && rm -f "$PIDFILE"; exit 0' TERM INT
 
 setting() {
-    sqlite3 "$APP_DB" "SELECT value FROM settings WHERE key='$1';"
+    sqlite3 -cmd '.timeout 5000' "$APP_DB" "SELECT value FROM settings WHERE key='$1';"
 }
 
 # Starts the guard of the nginx protection, also again after a crash. The SRM
@@ -45,7 +45,7 @@ ensure_guard() {
 ensure_counter() {
     local pid state
     [ -x "$COUNTER" ] || return 0
-    state=$(sqlite3 "$APP_DB" "SELECT value FROM state WHERE key='hits_state';" 2>/dev/null)
+    state=$(sqlite3 -cmd '.timeout 5000' "$APP_DB" "SELECT value FROM state WHERE key='hits_state';" 2>/dev/null)
     pid=$(cat "${PKG_VAR}/counter.pid" 2>/dev/null || true)
     if [ -n "$pid" ] && grep -q 'autoban-counter\.sh' "/proc/${pid}/cmdline" 2>/dev/null; then
         [ "$state" != off ] || kill "$pid" 2>/dev/null

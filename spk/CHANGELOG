@@ -9,5 +9,6 @@
     ● AutoBan now warns and asks before imported addresses are blocked permanently (expiry 0 days), because such entries never expire, even if the setting is changed later
     ● The question whether AutoBan works is now only shown at the top in beta versions. The answer can still be changed in the advanced settings
     ● Bug fix for the wrong UI language with some browser languages (Japanese, Spanish, Norwegian, Brazilian Portuguese and Traditional Chinese), if the display language in DSM follows the browser
+    ● Bug fix for the overview, which could miss a finished run while the browser tab was in the background, and for runs that were not stored while the database was in use
     ● Bug fix for the upgrade from DSM 6 to DSM 7: settings, history and backups are now kept
     ● Bug fix for restoring a backup, which now keeps the owner and the permissions of the block list database
