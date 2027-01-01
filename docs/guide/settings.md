@@ -10,7 +10,7 @@ The default settings suit most NAS devices. This page shows where to find things
 |---|---|
 | **Overview** | The current state at a glance and the history as a chart. This is where you start a single run and turn the schedule on or off. |
 | **Settings** | Lists, interval, filters and notifications. |
-| **Website protection** | Protection for Web Station and the reverse proxy, and the counter for connection attempts. Routers with SRM don't have this tab. |
+| **Website protection** | Protection for Web Station and the reverse proxy, and the counter for connection attempts. On routers with SRM this tab is called **Connection attempts** and only contains the counter. |
 | **System** | Runs, backups, help and log. |
 
 ## Basics

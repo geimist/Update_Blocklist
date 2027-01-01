@@ -82,6 +82,8 @@ AutoBan can count how often blocked addresses try to connect to your NAS. This w
 
 AutoBan counts every new connection, not every page. It only stores totals per hour and no IP addresses. Access through the QuickConnect relay or an upstream proxy is missing.
 
+**On routers with SRM**, the counter is on the **Connection attempts** tab. There is only one sum for all ports. It contains every attempt that reaches the router, also on forwarded ports and on ports without a service. After you turn it on or off, it takes up to half a minute until the router reacts.
+
 ## For the curious {#technical-details}
 
 ::: details Technical details

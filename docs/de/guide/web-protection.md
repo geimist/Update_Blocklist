@@ -2,7 +2,7 @@
 
 DSM wendet seine Blockliste nicht auf Web Station und den Reverse Proxy an. Gesperrte Adressen erreichen Webseiten und Container dort weiterhin. AutoBan kann diese Lücke auf Wunsch schließen: Gesperrte Adressen bekommen dann nur noch eine Fehlerseite (403).
 
-Der Schutz ist ab Werk aus. Es gibt ihn für NAS mit DSM 6 und 7, nicht für Router mit SRM.
+Der Schutz ist standardmäßig aus. Es gibt ihn für NAS mit DSM 6 und 7, nicht für Router mit SRM.
 
 ![Der Schutz ist aktiv](/img/protect-de.png)
 
@@ -81,6 +81,8 @@ AutoBan kann zählen, wie oft gesperrte Adressen versuchen, sich mit deinem NAS 
 - **Übrige Ports:** alles andere, auch wenn dort kein Dienst läuft. Die Dienste von DSM, etwa Anmeldung, SSH oder SMB, weisen gesperrte Adressen selbst ab. Nicht geschützt sind Container und die meisten Pakete anderer Anbieter, wenn sie einen eigenen Port öffnen. Der Zähler trennt das nicht. [Wo die Blockliste wirkt](/de/security#coverage) Öffnest du DSM über eine eigene Domain auf Port 80 oder 443, zählt das zu den Webseiten, weil sich beide den Port teilen.
 
 Gezählt wird jede neue Verbindung, nicht jede Seite. AutoBan speichert nur Summen pro Stunde und keine IP-Adressen. Zugriffe über das QuickConnect-Relay oder einen vorgeschalteten Proxy fehlen.
+
+**Auf Routern mit SRM** findest du die Zählung im Reiter **Zugriffsversuche**. Dort gibt es nur eine Summe für alle Ports. Sie enthält jeden Versuch, der beim Router ankommt, auch auf weitergeleiteten Ports und auf Ports ohne Dienst. Nach dem Ein- oder Ausschalten dauert es bis zu einer halben Minute, bis der Router reagiert.
 
 ## Für Neugierige {#technical-details}
 

@@ -15,7 +15,7 @@ AutoBan sperrt IP-Adressen, die anderswo schon durch Angriffe aufgefallen sind. 
 | Zugang | Gesperrte Adressen werden abgewiesen |
 |---|---|
 | DSM-Anmeldung, SSH, Telnet, FTP, SMB, AFP, NFS, WebDAV, rsync, VPN und die mobilen Apps von Synology | ja, durch DSM ([Angaben von Synology](https://www.synology.com/en-us/dsm/7.4/software_spec/signin_protection)) |
-| Web Station und Reverse Proxy | nur mit dem [Schutz für Webseiten](/de/guide/web-protection) von AutoBan, ab Werk aus |
+| Web Station und Reverse Proxy | nur mit dem [Schutz für Webseiten](/de/guide/web-protection) von AutoBan, standardmäßig aus |
 | Container über einen eigenen Port | nein |
 | Pakete anderer Anbieter mit eigenem Port | meist nein |
 | Zugriffe über das QuickConnect-Relay | nein |

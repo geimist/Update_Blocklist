@@ -32,7 +32,7 @@ const t = computed(() => de.value ? {
   whyT: 'Sperren, bevor es losgeht',
   why: 'Deine Synology kann Adressen selbst blockieren, aber erst nach mehreren Fehlversuchen an deinem eigenen Gerät. Große Botnetze umgehen das, indem jede Adresse nur wenige Versuche macht. AutoBan nutzt die Erfahrung anderer: Wer dort schon angegriffen hat, steht bei dir bereits auf der Liste.',
   gains: [
-    ['Immer aktuell', 'AutoBan holt die Liste ab Werk alle 30 Minuten. Neue Angreifer kommen dazu, alte Einträge laufen nach 7 Tagen ab.'],
+    ['Immer aktuell', 'AutoBan holt die Liste standardmäßig alle 30 Minuten. Neue Angreifer kommen dazu, alte Einträge laufen nach 7 Tagen ab.'],
     ['Keine Lücke beim Aktualisieren', 'Bestehende Sperren bleiben aktiv, während die neuen eingetragen werden. Ist eine Liste einmal nicht erreichbar, bleibt der bisherige Schutz bestehen.'],
     ['Deine Freigaben gelten weiter', 'Adressen, die du in DSM selbst erlaubt oder dauerhaft gesperrt hast, lässt AutoBan unverändert.']],
   stepsT: 'So läuft es ab',

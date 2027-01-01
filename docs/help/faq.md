@@ -63,6 +63,10 @@ DSM does not apply the block list to Web Station and the reverse proxy. Turn on 
 
 AutoBan shows the reason at the very top. **Limited** means that the list is too long for your device, or that the NAS was very busy. AutoBan tries all addresses again by itself. If AutoBan has **turned off** the protection completely, fix the cause and turn it on again. In both cases, DSM's block list keeps working as before.
 
+### AutoBan does not open after an update
+
+Reload DSM in your browser. If that does not help, restart the NAS once.
+
 ### DSM reports an invalid file format
 
 You probably downloaded the file for another system. DSM 6, DSM 7 and SRM each need [their own file](/download).

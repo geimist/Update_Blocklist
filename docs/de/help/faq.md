@@ -63,6 +63,10 @@ DSM wendet die Blockliste nicht auf Web Station und den Reverse Proxy an. Schalt
 
 Den Grund zeigt AutoBan ganz oben an. **Eingeschränkt** heißt, dass die Liste für dein Gerät zu lang ist oder das NAS gerade stark beschäftigt war. AutoBan versucht es von selbst wieder mit allen Adressen. Hat AutoBan den Schutz ganz **ausgeschaltet**, behebe die Ursache und schalte ihn wieder ein. Die Blockliste von DSM wirkt in beiden Fällen unverändert weiter.
 
+### AutoBan öffnet sich nach einem Update nicht
+
+Lade DSM im Browser neu. Hilft das nicht, starte das NAS einmal neu.
+
 ### DSM meldet ein ungültiges Dateiformat
 
 Vermutlich hast du die Datei für ein anderes System geladen. DSM 6, DSM 7 und SRM brauchen jeweils [eine eigene Datei](/de/download).

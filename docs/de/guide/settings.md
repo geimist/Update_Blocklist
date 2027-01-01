@@ -10,7 +10,7 @@ Die Standardeinstellungen passen für die meisten NAS. Diese Seite zeigt, wo du 
 |---|---|
 | **Übersicht** | Der aktuelle Stand auf einen Blick und der Verlauf als Diagramm. Hier startest du einen einzelnen Lauf und schaltest den Zeitplan ein oder aus. |
 | **Einstellungen** | Listen, Intervall, Filter und Benachrichtigungen. |
-| **Webseiten-Schutz** | Schutz für Web Station und Reverse Proxy und die Zählung der Zugriffsversuche. Auf Routern mit SRM fehlt dieser Reiter. |
+| **Webseiten-Schutz** | Schutz für Web Station und Reverse Proxy und die Zählung der Zugriffsversuche. Auf Routern mit SRM heißt dieser Reiter **Zugriffsversuche** und enthält nur die Zählung. |
 | **System** | Läufe, Sicherungen, Hilfe und Protokoll. |
 
 ## Grundeinstellungen
@@ -63,7 +63,7 @@ Das Diagramm in der **Übersicht** zeigt für jeden Tag die Gesamtzahl der gespe
 
 ## Webseiten schützen {#web-protection}
 
-Nur auf NAS mit DSM 6 und 7: Im Reiter **Webseiten-Schutz** wendest du die Blockliste auch auf deine Webseiten und Container hinter dem Reverse Proxy an. **Zugriffsversuche gesperrter Adressen** zählt auf Wunsch mit, wie oft gesperrte Adressen es bei dir versuchen. Beides ist ab Werk aus. [So funktioniert es](/de/guide/web-protection)
+Nur auf NAS mit DSM 6 und 7: Im Reiter **Webseiten-Schutz** wendest du die Blockliste auch auf deine Webseiten und Container hinter dem Reverse Proxy an. **Zugriffsversuche gesperrter Adressen** zählt auf Wunsch mit, wie oft gesperrte Adressen es bei dir versuchen. Beides ist standardmäßig aus. [So funktioniert es](/de/guide/web-protection)
 
 ## Sicherungen {#backups}
 
