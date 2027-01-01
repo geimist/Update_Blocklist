@@ -135,7 +135,7 @@
   "lang_protect_status_stuck": "nginx nutzt noch alte Regeln.",
   "lang_protect_detail_off": "Web Station und Reverse Proxy sind für gesperrte Adressen erreichbar.",
   "lang_protect_detail_wait": "AutoBan testet die Regeln. Das dauert meist nur wenige Sekunden.",
-  "lang_protect_detail_confirm": "Öffne jetzt deine Webseiten und prüfe, ob sie wie gewohnt funktionieren. Ohne Bestätigung schaltet AutoBan den Schutz in {time} Minuten wieder aus.",
+  "lang_protect_detail_confirm": "Ohne Bestätigung schaltet AutoBan den Schutz in {time} Minuten wieder aus.",
   "lang_protect_detail_active": "Zuletzt geprüft: {time}",
   "lang_protect_detail_starting": "Nach einem Neustart setzt AutoBan die Regeln erst wieder ein, wenn DSM 5 Minuten lang erreichbar war. So hast du im Notfall Zeit, den Schutz auszuschalten.",
   "lang_protect_detail_paused": "Der Schutz beginnt danach von selbst wieder.",
@@ -226,5 +226,12 @@
   "lang_news_hits": "AutoBan kann zählen, wie oft gesperrte Adressen versuchen, sich mit deinem NAS zu verbinden. Das Ergebnis siehst du als Diagramm. IP-Adressen speichert AutoBan dabei nicht.",
   "lang_news_hits_link": "<a href=\"https://geimist.github.io/AutoBan/de/guide/web-protection#attempts\" target=\"_blank\" rel=\"noopener noreferrer\">Mehr zur Zählung</a>",
   "lang_news_show": "Funktionen ansehen",
-  "lang_news_close": "Schließen"
+  "lang_news_close": "Schließen",
+  "lang_protect_check": "Bitte prüfe jetzt:",
+  "lang_protect_check_home": "<strong>Zu Hause:</strong> Öffne deine Webseiten und Container wie gewohnt über ihre Domain.",
+  "lang_protect_check_outside": "<strong>Von außen:</strong> Öffne sie auch am Handy, mit ausgeschaltetem WLAN. Nur so siehst du, ob sie aus dem Internet erreichbar sind, denn dein Heimnetz ist immer erlaubt.",
+  "lang_protect_check_service": "<strong>Über einen Dienst davor:</strong> Nutzt du zum Beispiel Cloudflare, rufe auch diese Adressen auf.",
+  "lang_protect_check_result": "Erscheint alles wie sonst, klicke auf <strong>Alles funktioniert</strong>. Siehst du eine Fehlerseite, klicke auf <strong>Ausschalten</strong>. Ob gesperrte Adressen wirklich abgewiesen werden, musst du nicht prüfen. Das testet AutoBan selbst.",
+  "lang_buttonwebsite": "Website",
+  "lang_website_url": "https://geimist.github.io/AutoBan/de/"
 }

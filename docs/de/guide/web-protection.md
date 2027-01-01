@@ -10,8 +10,13 @@ Der Schutz ist ab Werk aus. Es gibt ihn für NAS mit DSM 6 und 7, nicht für Rou
 
 1. Trage deine eigene feste Adresse, falls du eine hast, in DSM [als zugelassen ein](/de/guide/installation#allow-your-address).
 2. Klicke in AutoBan im Abschnitt **Schutz für Web Station und Reverse Proxy** auf **Einschalten**. AutoBan testet die Regeln zuerst getrennt vom laufenden Webserver.
-3. Öffne deine Webseiten und prüfe, ob alles wie gewohnt funktioniert.
-4. Klicke innerhalb von 5 Minuten auf **Alles funktioniert**. Ohne Bestätigung schaltet AutoBan den Schutz wieder aus.
+3. Prüfe, ob alles wie gewohnt funktioniert:
+   - **Zu Hause:** Öffne deine Webseiten und Container über ihre Domain.
+   - **Von außen:** Öffne sie auch am Handy, mit ausgeschaltetem WLAN. Nur so siehst du, ob sie aus dem Internet erreichbar sind, denn dein Heimnetz ist immer erlaubt.
+   - **Über einen Dienst davor:** Nutzt du zum Beispiel Cloudflare, rufe auch diese Adressen auf.
+4. Klicke innerhalb von 5 Minuten auf **Alles funktioniert**. Ohne Bestätigung schaltet AutoBan den Schutz wieder aus. Siehst du eine Fehlerseite, klicke auf **Ausschalten**.
+
+Ob gesperrte Adressen wirklich abgewiesen werden, musst du nicht prüfen. Das testet AutoBan selbst.
 
 Die Bestätigung ist nur beim Einschalten nötig, nicht nach einem Neustart oder bei neuen Listen.
 

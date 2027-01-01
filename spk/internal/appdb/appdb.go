@@ -235,6 +235,21 @@ type DayPoint struct {
 	Total  int    `json:"total"`
 }
 
+// LastDay returns the newest day with a run, nil if there is none. Single runs
+// are only kept for today and yesterday.
+func LastDay(db *sql.DB) (*DayPoint, error) {
+	var p DayPoint
+	err := db.QueryRow(`SELECT day, online_count, added, count_after FROM run_days ORDER BY day DESC LIMIT 1`).
+		Scan(&p.Day, &p.Online, &p.Added, &p.Total)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 // Days returns daily points. span <= 0 means the whole history.
 func Days(db *sql.DB, span int) ([]DayPoint, error) {
 	query := `

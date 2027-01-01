@@ -396,7 +396,12 @@ func (s *server) handleStats(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
+	last, err := appdb.LastDay(db)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"runs": runs, "last_day": last})
 }
 
 func (s *server) handleHistory(w http.ResponseWriter, r *http.Request) {

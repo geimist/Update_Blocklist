@@ -135,7 +135,7 @@
   "lang_protect_status_stuck": "nginx still uses old rules.",
   "lang_protect_detail_off": "Blocked addresses can reach Web Station and the reverse proxy.",
   "lang_protect_detail_wait": "AutoBan is testing the rules. This usually takes only a few seconds.",
-  "lang_protect_detail_confirm": "Open your websites now and check that they work as usual. Without a confirmation AutoBan turns the protection off again in {time} minutes.",
+  "lang_protect_detail_confirm": "Without your confirmation, AutoBan turns the protection off again in {time} minutes.",
   "lang_protect_detail_active": "Last checked: {time}",
   "lang_protect_detail_starting": "After a restart AutoBan only applies the rules again once DSM has been reachable for 5 minutes. This gives you time to turn the protection off in an emergency.",
   "lang_protect_detail_paused": "The protection then starts again by itself.",
@@ -226,5 +226,12 @@
   "lang_news_hits": "AutoBan can count how often blocked addresses try to connect to your NAS and shows the result as a chart. It does not store any IP addresses.",
   "lang_news_hits_link": "<a href=\"https://geimist.github.io/AutoBan/guide/web-protection#attempts\" target=\"_blank\" rel=\"noopener noreferrer\">More about the counter</a>",
   "lang_news_show": "Show the features",
-  "lang_news_close": "Close"
+  "lang_news_close": "Close",
+  "lang_protect_check": "Please check now:",
+  "lang_protect_check_home": "<strong>At home:</strong> Open your websites and containers through their domain, as you usually do.",
+  "lang_protect_check_outside": "<strong>From outside:</strong> Open them on your phone as well, with Wi-Fi turned off. Only this shows whether they can be reached from the internet, because your home network is always allowed.",
+  "lang_protect_check_service": "<strong>Through a service in front:</strong> If you use Cloudflare, for example, open those addresses too.",
+  "lang_protect_check_result": "If everything looks as usual, click <strong>Everything works</strong>. If you see an error page, click <strong>Turn off</strong>. You don't have to check whether blocked addresses are really rejected. AutoBan tests that itself.",
+  "lang_buttonwebsite": "Website",
+  "lang_website_url": "https://geimist.github.io/AutoBan/"
 }

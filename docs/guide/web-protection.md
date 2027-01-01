@@ -10,8 +10,13 @@ The protection is off by default. It is available for NAS devices with DSM 6 and
 
 1. If you have a fixed address of your own, [add it to the allow list](/guide/installation#allow-your-address) in DSM.
 2. In AutoBan, go to **Protection for Web Station and the reverse proxy** and click **Turn on**. AutoBan first tests the rules separately from the running web server.
-3. Open your websites and check that everything works as usual.
-4. Click **Everything works** within 5 minutes. Without your confirmation, AutoBan turns the protection off again.
+3. Check that everything works as usual:
+   - **At home:** Open your websites and containers through their domain.
+   - **From outside:** Open them on your phone as well, with Wi-Fi turned off. Only this shows whether they can be reached from the internet, because your home network is always allowed.
+   - **Through a service in front:** If you use Cloudflare, for example, open those addresses too.
+4. Click **Everything works** within 5 minutes. Without your confirmation, AutoBan turns the protection off again. If you see an error page, click **Turn off**.
+
+You don't have to check whether blocked addresses are really rejected. AutoBan tests that itself.
 
 You only confirm when turning it on, not after a restart or when lists change.
 

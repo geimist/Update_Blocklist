@@ -232,6 +232,17 @@ main { max-width: 1100px; margin: 0 auto; padding: 18px; }
 .protect-dot.good { background: #16a34a; }
 .protect-dot.wait { background: #d97706; }
 .protect-dot.bad { background: var(--red); }
+.protect-check {
+  margin: 0 0 14px;
+  padding: 12px 16px;
+  border: 1px solid #e3c48b;
+  border-radius: 10px;
+  background: #fff8ea;
+  line-height: 1.5;
+}
+.protect-check ol { margin: 6px 0 8px; padding-left: 20px; }
+.protect-check li + li { margin-top: 4px; }
+.protect-check p { margin: 0; }
 .protect-limit {
   display: flex;
   flex-wrap: wrap;

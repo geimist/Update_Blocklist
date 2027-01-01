@@ -124,6 +124,14 @@
           </details>
         </div>
       </section>
+      <section id="about" class="howto">
+        <h2 data-i18n="lang_section_howto">Über AutoBan</h2>
+        <p class="howto-text" data-i18n-html="lang_howto_body"><strong>AutoBan</strong> schützt deine Synology vor bekannten Angreifern. Das Paket lädt regelmäßig aktuelle Sperrlisten, zum Beispiel von <a href="https://www.blocklist.de/de/index.html" target="_blank" rel="noopener noreferrer">blocklist.de</a>, und trägt die Adressen in die Blockliste von DSM ein. Wer schon anderswo durch Angriffe aufgefallen ist, wird so abgewiesen, bevor er bei dir das erste Passwort probiert. Mehr dazu in der <a href="https://geimist.github.io/AutoBan/de/" target="_blank" rel="noopener noreferrer">Dokumentation</a>.</p>
+        <p class="howto-note">
+          <span data-i18n="lang_qc_note">Hinweis zu QuickConnect</span>
+          <button type="button" class="info" data-help="lang_help_qc">i</button>
+        </p>
+      </section>
     </div>
     <div id="tab-settings" class="panel" role="tabpanel" aria-labelledby="open-settings" hidden>
       <section>
@@ -241,6 +249,15 @@
             <span id="protect-detail"></span>
           </div>
         </div>
+        <div id="protect-check" class="protect-check" hidden>
+          <strong data-i18n="lang_protect_check"></strong>
+          <ol>
+            <li data-i18n-html="lang_protect_check_home"></li>
+            <li data-i18n-html="lang_protect_check_outside"></li>
+            <li data-i18n-html="lang_protect_check_service"></li>
+          </ol>
+          <p data-i18n-html="lang_protect_check_result"></p>
+        </div>
         <div id="protect-limit" class="protect-limit" hidden>
           <meter id="protect-meter" min="0" max="100" high="80" optimum="0" aria-labelledby="protect-usage"></meter>
           <span id="protect-usage"></span>
@@ -337,6 +354,7 @@
           <h2 data-i18n="lang_section_help">Hilfe</h2>
           <div class="actions">
             <a id="support" class="btn" data-i18n="lang_buttonsupport" data-i18n-title="lang_help_support">Supportdaten herunterladen</a>
+            <a class="btn ghost" href="https://geimist.github.io/AutoBan/de/" target="_blank" rel="noopener noreferrer" data-i18n="lang_buttonwebsite" data-i18n-href="lang_website_url">Website</a>
             <a class="btn ghost" href="https://github.com/geimist/AutoBan/issues" target="_blank" rel="noopener noreferrer" data-i18n="lang_buttonissues">Support</a>
           </div>
         </section>
@@ -348,14 +366,6 @@
           <button type="button" id="clearlog" class="ghost" data-i18n="lang_buttonlogclear">Protokoll leeren</button>
         </div>
         <pre id="log" hidden></pre>
-      </section>
-      <section id="about" class="howto">
-        <h2 data-i18n="lang_section_howto">Über AutoBan</h2>
-        <p class="howto-text" data-i18n-html="lang_howto_body"><strong>AutoBan</strong> schützt deine Synology vor bekannten Angreifern. Das Paket lädt regelmäßig aktuelle Sperrlisten, zum Beispiel von <a href="https://www.blocklist.de/de/index.html" target="_blank" rel="noopener noreferrer">blocklist.de</a>, und trägt die Adressen in die Blockliste von DSM ein. Wer schon anderswo durch Angriffe aufgefallen ist, wird so abgewiesen, bevor er bei dir das erste Passwort probiert. Mehr dazu in der <a href="https://geimist.github.io/AutoBan/de/" target="_blank" rel="noopener noreferrer">Dokumentation</a>.</p>
-        <p class="howto-note">
-          <span data-i18n="lang_qc_note">Hinweis zu QuickConnect</span>
-          <button type="button" class="info" data-help="lang_help_qc">i</button>
-        </p>
       </section>
     </div>
   </main>

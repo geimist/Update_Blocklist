@@ -26,6 +26,9 @@ function applyI18n() {
   document.querySelectorAll("[data-i18n-html]").forEach((el) => {
     el.innerHTML = t(el.dataset.i18nHtml);
   });
+  document.querySelectorAll("[data-i18n-href]").forEach((el) => {
+    el.href = t(el.dataset.i18nHref);
+  });
   document.querySelectorAll("[data-i18n-title]").forEach((el) => {
     const text = t(el.dataset.i18nTitle);
     el.title = text;
@@ -512,15 +515,18 @@ function newestRun() {
 }
 
 function drawRunTiles() {
-  const run = newestRun();
-  // New users first read what AutoBan does, later the text is out of the way.
-  const about = document.getElementById("about");
-  const home = document.getElementById(run ? "tab-system" : "tab-overview");
-  if (about.parentElement !== home) home[run ? "append" : "prepend"](about);
+  // Single runs are only kept for two days, older ones as sums per day.
+  const run = newestRun() || (lastDay && { count_after: lastDay.total, online_count: lastDay.online, added: lastDay.added });
   drawTile("list", run ? (run.count_after || 0).toLocaleString() : "–",
     run ? fill("lang_tile_list_note", { count: (run.online_count || 0).toLocaleString() }) : "");
   if (lastRunning) return drawTile("run", t("lang_running"), "", "wait");
   if (!run) return drawTile("run", "–", t("lang_stats_empty"));
+  if (!run.started_at) {
+    const [year, month, day] = lastDay.day.split("-").map(Number);
+    const date = new Date(year, month - 1, day).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    const added = fill("lang_tile_run_added", { count: (run.added || 0).toLocaleString() });
+    return drawTile("run", date, scheduler === false ? added + " · " + t("lang_scheduler_off") : added, "");
+  }
   const when = new Date(run.started_at * 1000);
   const options = { hour: "2-digit", minute: "2-digit" };
   if (dayKey(run.started_at) !== dayKey(Date.now() / 1000)) Object.assign(options, { day: "numeric", month: "short" });
@@ -688,6 +694,7 @@ function renderChartSpans() {
 }
 
 let latestRuns = [];
+let lastDay = null;
 
 function dayKey(unix) {
   const d = new Date(unix * 1000);
@@ -1208,6 +1215,7 @@ function drawProtect() {
   document.getElementById("protect-dot").className = "protect-dot " + (PROTECT_DOTS[p.status] || "");
   setText("protect-status", t("lang_protect_status_" + (p.status === "pending" && p.active ? "confirm" : p.status)));
   setText("protect-detail", protectDetail(p));
+  document.getElementById("protect-check").hidden = !(p.status === "pending" && p.active);
   const limit = document.getElementById("protect-limit");
   limit.hidden = !p.active;
   if (p.active) {
@@ -1314,6 +1322,7 @@ async function refreshAfterRun() {
     api("backups"),
   ]);
   latestRuns = stats.runs || [];
+  lastDay = stats.last_day || null;
   renderRuns(latestRuns);
   renderBackups(backups.slots);
   drawRunTiles();
@@ -1377,6 +1386,7 @@ async function refresh(discard) {
   }
   drawUnsaved();
   latestRuns = stats.runs || [];
+  lastDay = stats.last_day || null;
   renderRuns(latestRuns);
   renderBackups(backups.slots);
   drawRunTiles();
