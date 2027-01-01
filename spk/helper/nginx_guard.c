@@ -1195,8 +1195,12 @@ static int web_test_due(unsigned long long hash)
     return n != 2 || old != hash || at > now || now - at >= TEST_WEB_S;
 }
 
-/* The DSM interface must answer the blocked address as before, websites must not. */
-static int live_ok(const struct live *l)
+/*
+ * The DSM interface must answer the blocked address as before, websites must not.
+ * Returns NULL, or what is wrong. "dsm_silent": DSM did not answer at all for the
+ * whole time. Rules answer with an error page, so this is usually a busy device.
+ */
+static const char *live_test(const struct live *l)
 {
     unsigned long long hash = config_hash();
     int dsm = 0, lan = 0, web = 0, test_web = l->web && l->blocked && web_test_due(hash);
@@ -1212,13 +1216,22 @@ static int live_ok(const struct live *l)
                 snprintf(text, sizeof text, "%llx %lld\n", hash, (long long)time(NULL));
                 put_file(TESTED ".tmp", TESTED, text);
             }
-            return 1;
+            return NULL;
         }
         nap(200);
     }
     unlink(TESTED);
     note("self-test failed: dsm %d (before %d), local %d, blocked %d", dsm, l->dsm_before, lan, web);
-    return 0;
+    return dsm == 0 && lan != 403 ? "dsm_silent" : "self_test_failed";
+}
+
+/* For rules that have worked before: a silent DSM is then not their fault. */
+static int keep_or_pause(const struct live *l)
+{
+    const char *reason = live_test(l);
+    if (reason == NULL)
+        return 0;
+    return off(strcmp(reason, "dsm_silent") == 0 ? "dsm_no_answer" : reason);
 }
 
 static int activate(void)
@@ -1513,7 +1526,7 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
     const char *reason;
     long old_rules, old_entries, old_covered, old_cost, limit;
     long long clock, until;
-    int installed, have_old, urgent, probe, tries;
+    int installed, have_old, urgent, probe, tries, rc;
     size_t i;
 
     if (begin() != 0)
@@ -1532,7 +1545,8 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
         live.web = status_of(80, NULL, TEST_PATH, TEST_LAN) == 200;
         if (live.dsm_before == 0 || live.dsm_before == 403)
             return off("dsm_no_answer");
-        return live_ok(&live) ? report(NGX_ACTIVE, "ok") : off("self_test_failed");
+        rc = keep_or_pause(&live);
+        return rc != 0 ? rc : report(NGX_ACTIVE, "ok");
     }
 
     old_rules = st_rules;
@@ -1593,8 +1607,9 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
             if (same) {
                 unlink(LIST_NEW);
                 st_cost = old_cost;
-                if (!live_ok(&live))
-                    return off("self_test_failed");
+                rc = keep_or_pause(&live);
+                if (rc != 0)
+                    return rc;
                 write_stamp(&seen, live.blocked, until);
                 return report(NGX_ACTIVE, "ok");
             }
@@ -1648,17 +1663,17 @@ int nginx_guard_apply(const char *sqlite, const char *db, int now)
         return off("write_failed");
     reason = "reload_failed";
     if (activate()) {
-        if (live_ok(&live)) {
+        reason = live_test(&live);
+        if (reason == NULL) {
             unlink(LIST_PREV);
             return report(NGX_ACTIVE, "ok");
         }
-        reason = "self_test_failed";
     }
     /* Going back is only fine if nobody was to be unblocked. */
     if (have_old && !urgent) {
         note("going back to the previous list");
         unlink(TESTED);
-        if (rename(LIST_PREV, LIST) == 0 && utimensat(AT_FDCWD, LIST, NULL, 0) == 0 && activate() && live_ok(&live)) {
+        if (rename(LIST_PREV, LIST) == 0 && utimensat(AT_FDCWD, LIST, NULL, 0) == 0 && activate() && live_test(&live) == NULL) {
             st_rules = old_rules;
             st_entries = old_entries;
             st_covered = old_covered;

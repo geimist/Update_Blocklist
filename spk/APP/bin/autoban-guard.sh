@@ -66,6 +66,7 @@ printf '%s\n' "$$" > "$PIDFILE"
 trap 'p=$(cat "$PIDFILE" 2>/dev/null); [ "$p" = "$$" ] && rm -f "$PIDFILE"; exit 0' TERM INT
 
 fails=0         # failed attempts in a row
+silent=0        # times DSM did not answer right after new rules were set
 kept=0          # new lists that did not work and were rolled back
 limited_since="" # uptime since which the protection is missing or incomplete
 force_off=0     # app.db could not be written, do not turn it on again
@@ -205,7 +206,11 @@ COMMIT;" >/dev/null
     else
         log "turned off ($2)"
     fi
+    # also in the log that the UI shows
+    printf '%s WARN website protection turned off (%s), see guard.log in the support data\n' \
+        "$(date '+%Y-%m-%d %H:%M:%S')" "$2" >> "${PKG_VAR}/log/autoban.log"
     fails=0
+    silent=0
     kept=0
     limited_since=""
     notify msg_nginx_off
@@ -252,6 +257,7 @@ check() {
     log_change "exit code $rc, ${reason:-no answer from the helper}"
     if [ "$rc" = 0 ]; then
         fails=0
+        silent=0
         [ "$reason" = kept_previous ] && kept=$((kept + 1))
         if [ "$kept" -ge "$MAX_FAILS" ]; then
             turn_off "$1" self_test_failed
@@ -277,6 +283,12 @@ check() {
                 wait_s=$BUSY_WAIT
                 watch_limited "$out" "$rc"
             fi
+            ;;
+        dsm_silent)
+            # DSM stopped answering right after new rules were set. Once can be chance,
+            # so try again, but not forever. Only a successful check resets the number.
+            silent=$((silent + 1))
+            [ "$silent" -lt "$MAX_FAILS" ] || turn_off "$1" self_test_failed
             ;;
         too_many_rules|list_rejected|self_test_failed|trial_wrong_answer|no_nginx_hook)
             turn_off "$1" "$reason"
@@ -323,6 +335,7 @@ pause() {
             rm -f "$RELOAD"
             force_off=0
             fails=0
+            silent=0
             kept=0
             return 0
         fi

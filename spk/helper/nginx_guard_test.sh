@@ -13,6 +13,8 @@ DB=/etc/synoautoblock.db
 D=/usr/local/etc/nginx/conf.d
 BAD=$D/http.zz-autoban-test.conf
 SOCK=/run/autoban-test.sock
+QUIET=$D/dsm.zz-autoban-test.conf
+FLAG=/run/autoban-test.quiet
 BLOCKED=203.0.113.9
 PORT=$(sed -n 's/^[[:blank:]]*listen \([0-9]*\) default_server;.*/\1/p' /etc/nginx/nginx.conf | head -n 1)
 fail=0
@@ -31,7 +33,8 @@ unrow() { sql "DELETE FROM AutoBlockIP WHERE IPStd='test';"; }
 fill() { sql "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<4999) INSERT OR REPLACE INTO AutoBlockIP(IP,RecordTime,ExpireTime,Deny,IPStd,Type,Meta) SELECT '198.19.'||(i/125)||'.'||(i%125*2+1),1,0,1,'fill',0,'' FROM n;"; }
 workers() { ps -ef | grep '[n]ginx: worker process' | grep -v 'shutting down' | awk '{print $2}' | sort | tr '\n' ' '; }
 autoblock() { /usr/syno/bin/synowebapi --exec api=SYNO.Core.Security.AutoBlock method=set version=1 enable=$1 attempts=10 within_mins=5 expire_day=0 >/dev/null 2>&1; }
-up() { for _ in $(seq 50); do [ "$(dsm)" = 200 ] && return 0; sleep 0.2; done; return 1; }
+# DSM can take more than 10 s to start a killed nginx again.
+up() { for _ in $(seq 200); do [ "$(dsm)" = 200 ] && return 0; sleep 0.2; done; return 1; }
 clean() { ! ls $D/*autoban.conf $D/autoban.tmp /run/autoban /var/tmp/nginx/autoban-trial >/dev/null 2>&1; }
 # When nginx is killed, DSM restarts all packages that need it at the same time. Some can
 # fail then (seen with File Station and Container Manager), and DSM does not try again.
@@ -62,7 +65,7 @@ AUTOBAN=
 /usr/syno/bin/synopkg is_onoff AutoBan >/dev/null 2>&1 && AUTOBAN=1 && /usr/syno/bin/synopkg stop AutoBan >/dev/null 2>&1
 PACKAGES=$(running) KILLED=
 finish() {
-    rm -f $BAD $BAD.off $SOCK $SOCK.old
+    rm -f $BAD $BAD.off $SOCK $SOCK.old $QUIET $FLAG
     unrow; sql "DELETE FROM AutoBlockIP WHERE IPStd='fill';"
     [ -n "$AB_OFF" ] && autoblock true
     grep -q " /run/autoban " /proc/mounts && umount /run/autoban
@@ -165,6 +168,26 @@ t "helper killed 12 times, config stays valid" "0 0" "$bad $(ps -ef | grep -c '[
 go "$H" nginx-apply;                              t "apply after that" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
 for _ in 1 2 3; do "$H" nginx-apply >/dev/null 2>&1 & done; wait
 go "$H" nginx-status;                             t "three runs at once" "0 ok" "$RC $REASON"
+
+# DSM does not answer the self-test although it answered just before, e.g. a busy device.
+# With the flag nginx closes the connection for the address of the self-test only.
+# Without the file cache, because each worker would remember that the flag is missing.
+cat > $QUIET <<'CONF'
+open_file_cache off;
+set $abtest "";
+if (-e /run/autoban-test.quiet) { set $abtest A; }
+if ($remote_addr = 192.0.2.1) { set $abtest "${abtest}B"; }
+if ($abtest = AB) { return 444; }
+CONF
+# Without rules, so that apply reloads nginx and it reads the new file.
+"$H" nginx-remove >/dev/null 2>&1; go "$H" nginx-apply; touch $FLAG
+t "DSM silent for the self-test (precondition)" "000" "$(for _ in $(seq 20); do code 192.0.2.1 "$PORT/"; echo; done | sort -u)"
+go "$H" nginx-check;                              t "DSM silent, rules not new: only a pause" "3 dsm_no_answer yes" "$RC $REASON $(clean && echo yes)"
+rm -f $FLAG; go "$H" nginx-apply; "$H" nginx-check >/dev/null 2>&1; touch $FLAG
+go "$H" nginx-check;                              t "the same in the short check" "3 dsm_no_answer yes" "$RC $REASON $(clean && echo yes)"
+go "$H" nginx-apply;                              t "DSM silent after new rules" "3 dsm_silent yes" "$RC $REASON $(clean && echo yes)"
+rm -f $FLAG $QUIET
+go "$H" nginx-apply;                              t "DSM answers again" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
 
 # A crashed nginx leaves its unix socket behind, then nginx ignores every reload.
 echo "server { listen unix:$SOCK; }" > $BAD; "$H" nginx-remove >/dev/null 2>&1; "$H" nginx-apply >/dev/null 2>&1

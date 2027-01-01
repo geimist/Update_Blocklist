@@ -38,6 +38,7 @@ Die Bestätigung ist nur beim Einschalten nötig, nicht nach einem Neustart oder
 | Neue Sperren kommen dazu | spätestens nach etwa 15 Minuten |
 | Das NAS startet neu | Die Regeln kommen erst zurück, wenn DSM 5 Minuten lang erreichbar war. |
 | Du schaltest die automatische Blockierung in DSM aus | Der Schutz pausiert nach etwa einer Minute und kommt beim Einschalten von selbst zurück. |
+| DSM antwortet nicht | AutoBan entfernt die Regeln. Sie kommen von selbst zurück, sobald DSM wieder antwortet. |
 | Der Selbsttest schlägt fehl | AutoBan schaltet den Schutz aus und meldet sich über DSM. |
 
 Ist der Schutz ausgefallen oder eingeschränkt, steht das in AutoBan ganz oben. Dauert es länger als zwei Stunden, bekommst du außerdem eine Meldung von DSM.

@@ -1113,6 +1113,7 @@ const PROTECT_REASONS = {
   list_empty: "empty",
   nginx_not_running: "nginx",
   dsm_no_answer: "nginx",
+  dsm_silent: "nginx",
   shutting_down: "nginx",
   nginx_config_broken: "config",
   db_unreadable: "db",

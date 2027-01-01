@@ -618,6 +618,13 @@ func (s *server) writeSupportZip(zw *zip.Writer) error {
 			return err
 		}
 	}
+	// Last check of the website protection, missing if it was never used.
+	status := filepath.Join(runDir(), "autoban.status")
+	if info, err := os.Lstat(status); err == nil && info.Mode().IsRegular() {
+		if err := addZipFile(zw, "autoban.status", status); err != nil {
+			return err
+		}
+	}
 	const pkgLog = "/var/log/packages/AutoBan.log"
 	note := ""
 	if info, err := os.Lstat(pkgLog); err != nil {

@@ -38,6 +38,7 @@ You only confirm when turning it on, not after a restart or when lists change.
 | New blocks are added | after about 15 minutes at the latest |
 | The NAS restarts | The rules only return once DSM has been reachable for 5 minutes. |
 | You turn off auto block in DSM | The protection pauses after about one minute and returns by itself when you turn auto block back on. |
+| DSM does not answer | AutoBan removes the rules. They return by themselves as soon as DSM answers again. |
 | The self-test fails | AutoBan turns the protection off and notifies you through DSM. |
 
 If the protection is missing or limited, AutoBan says so at the very top. If this lasts longer than two hours, you also receive a DSM notification.

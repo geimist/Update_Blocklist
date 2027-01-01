@@ -314,6 +314,8 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 - **Nr. 14, Upgrade von DSM 6.2.4 auf 7.0.1 bei aktivem Schutz und Zähler (01.01.2027):** bestanden. DSM 7 stoppt das DSM-6-Paket, kein Prozess und keine Regel bleibt übrig, DSM und Webseiten sind frei. Gefunden: Einstellungen, Verlauf und Sicherungen blieben in `etc` zurück, das DSM-7-Paket begann mit leeren Daten. `postinst` zieht sie jetzt nach `var` um. Mit 1.2.5.28 wiederholt: alles erhalten, Zähler sofort wieder aktiv, Regeln gut 5 Minuten nach dem Start des Pakets.
 - **Nr. 14, Update von DSM 7.0.1 auf 7.2.2 bei aktivem Schutz und Zähler, mit 1.2.5.28 (01.01.2027):** bestanden. Daten erhalten, Zähler sofort und Regeln gut 5 Minuten nach dem Neustart von selbst zurück.
 - **Gerätetests, DSM 7.2.2 mit 1.2.5.28 (01.01.2027):** `nginx_guard_test.sh` 31 von 31, `hit_device_test.sh` 12 von 12, `guard_device_test.sh` 14 von 14 bestanden.
+- **DSM antwortet beim Selbsttest nicht (Live-NAS, DSM 7.4.1 mit 1.2.5.15, 01.01.2027):** Die Regeln waren in Ordnung (lokal 200, gesperrt 403), nur die DSM-Oberfläche antwortete rund 15 s nicht. Der Schutz ging dauerhaft aus. Seit 1.2.5.30 ist das bei Regeln, die schon liefen, nur eine Pause (`dsm_no_answer`). Direkt nach neuen Regeln heißt es `dsm_silent`, und der Wächter schaltet erst nach drei Fehlversuchen ohne Erfolg dazwischen aus.
+- **Gerätetests, DSM 7.2.2 mit 1.2.5.30 (02.01.2027):** `nginx_guard_test.sh` 36 von 36 (mit den neuen Schritten dafür), `guard_device_test.sh` 14 von 14 bestanden.
 - Offen: Reset (Nr. 5).
 
 ## Notausgang für Nutzer

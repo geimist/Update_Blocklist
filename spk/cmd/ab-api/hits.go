@@ -35,12 +35,16 @@ func (s *server) counterRunning() bool {
 	return pidAlive(filepath.Join(s.varDir, "counter.pid"), "autoban-counter")
 }
 
+func runDir() string {
+	if dir := os.Getenv("AUTOBAN_RUN"); dir != "" {
+		return dir
+	}
+	return "/run"
+}
+
 // liveHits reads the sums that are not in app.db yet.
 func liveHits() (appdb.HitHour, bool) {
-	dir := os.Getenv("AUTOBAN_RUN")
-	if dir == "" {
-		dir = "/run"
-	}
+	dir := runDir()
 	b, err := os.ReadFile(filepath.Join(dir, "autoban.hits"))
 	if os.IsNotExist(err) && dir == "/run" {
 		b, err = os.ReadFile("/var/run/autoban.hits") // the helper uses it if /run is not in RAM
