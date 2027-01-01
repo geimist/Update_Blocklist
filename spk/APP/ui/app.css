@@ -16,6 +16,9 @@ body {
   color: var(--ink);
   background: var(--bg);
 }
+/* Title and tabs stay in place while the page scrolls. */
+.topbar { position: sticky; top: 0; z-index: 12; }
+html { scroll-padding-top: 148px; }
 header {
   display: flex;
   gap: 14px;
@@ -579,6 +582,12 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
   font: 12px/1.4 ui-monospace, monospace;
 }
 .empty { color: var(--muted); }
+/* Little room: only the tabs stay. */
+@media (max-width: 520px), (max-height: 560px) {
+  html { scroll-padding-top: 56px; }
+  .topbar { display: contents; }
+  .tabs { position: sticky; top: 0; z-index: 12; }
+}
 @media (max-width: 520px) {
   .tiles { gap: 10px; }
   .tile, #tile-run { flex-basis: calc(50% - 5px); padding: 10px 12px; }

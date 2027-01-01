@@ -1,6 +1,6 @@
 {
   "lang_app_title": "AutoBan",
-  "lang_app_lead": "IP ブロックリストを DSM の IP ブロックリストへ自動的に取り込みます。",
+  "lang_app_lead": "IP ブロックリストを DSM に取り込み、必要に応じてウェブサイトとリバースプロキシも保護します。",
   "lang_section_howto": "AutoBan について",
   "lang_howto_body": "<strong>AutoBan</strong> は、既知の攻撃者から Synology を守ります。このパッケージは、<a href=\"https://www.blocklist.de/en/index.html\" target=\"_blank\" rel=\"noopener noreferrer\">blocklist.de</a> などから最新のブロックリストを定期的にダウンロードし、アドレスを DSM のブロックリストに追加します。すでに他の場所で攻撃が確認されている相手は、最初のパスワードを試す前に拒否されます。詳しくは<a href=\"https://geimist.github.io/AutoBan/\" target=\"_blank\" rel=\"noopener noreferrer\">ドキュメント</a>をご覧ください。",
   "lang_qc_note": "QuickConnect についての注意",

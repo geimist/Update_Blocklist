@@ -1,6 +1,6 @@
 {
   "lang_app_title": "AutoBan",
-  "lang_app_lead": "Importerer automatisk IP-blokkeringslister til DSMs IP-blokkeringsliste.",
+  "lang_app_lead": "Importerer IP-blokkeringslister til DSM og kan også beskytte nettsteder og omvendt proxy.",
   "lang_section_howto": "Om AutoBan",
   "lang_howto_body": "<strong>AutoBan</strong> beskytter din Synology mot kjente angripere. Pakken laster jevnlig ned oppdaterte blokkeringslister, for eksempel fra <a href=\"https://www.blocklist.de/en/index.html\" target=\"_blank\" rel=\"noopener noreferrer\">blocklist.de</a>, og legger adressene til i blokkeringslisten i DSM. De som allerede er oppdaget i angrep andre steder, blir dermed avvist før de prøver det første passordet hos deg. Les mer i <a href=\"https://geimist.github.io/AutoBan/\" target=\"_blank\" rel=\"noopener noreferrer\">dokumentasjonen</a>.",
   "lang_qc_note": "Merknad om QuickConnect",

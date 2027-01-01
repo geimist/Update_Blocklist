@@ -1,6 +1,6 @@
 [app]
 app_name="AutoBan"
-app_desc="IP engelleme listelerini otomatik olarak DSM IP engelleme listesine aktarır."
+app_desc="IP engelleme listelerini DSM'ye aktarır ve istersen web sitelerini ve ters proxy'yi de korur."
 import_failed="{0}"
 import_recovered="{0}"
 nginx_off="{0}"

@@ -1,6 +1,6 @@
 {
   "lang_app_title": "AutoBan",
-  "lang_app_lead": "Автоматически импортирует списки блокировки IP в список блокировки IP DSM.",
+  "lang_app_lead": "Импортирует списки блокировки IP в DSM и при желании защищает также сайты и обратный прокси.",
   "lang_section_howto": "О пакете AutoBan",
   "lang_howto_body": "<strong>AutoBan</strong> защищает ваше устройство Synology от известных злоумышленников. Пакет регулярно загружает актуальные списки блокировки, например с <a href=\"https://www.blocklist.de/en/index.html\" target=\"_blank\" rel=\"noopener noreferrer\">blocklist.de</a>, и добавляет адреса в список блокировки DSM. Те, кто уже был замечен в атаках в других местах, получают отказ ещё до того, как попробуют у вас первый пароль. Подробнее в <a href=\"https://geimist.github.io/AutoBan/\" target=\"_blank\" rel=\"noopener noreferrer\">документации</a>.",
   "lang_qc_note": "Замечание о QuickConnect",

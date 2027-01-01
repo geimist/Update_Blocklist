@@ -1,6 +1,6 @@
 {
   "lang_app_title": "AutoBan",
-  "lang_app_lead": "IP engelleme listelerini otomatik olarak DSM IP engelleme listesine aktarır.",
+  "lang_app_lead": "IP engelleme listelerini DSM'ye aktarır ve istersen web sitelerini ve ters proxy'yi de korur.",
   "lang_section_howto": "AutoBan hakkında",
   "lang_howto_body": "<strong>AutoBan</strong>, Synology cihazını bilinen saldırganlara karşı korur. Paket, örneğin <a href=\"https://www.blocklist.de/en/index.html\" target=\"_blank\" rel=\"noopener noreferrer\">blocklist.de</a> üzerinden güncel engelleme listelerini düzenli olarak indirir ve adresleri DSM engelleme listesine ekler. Böylece başka yerlerdeki saldırılarıyla bilinenler, sende ilk parolayı denemeden önce reddedilir. Daha fazla bilgi için <a href=\"https://geimist.github.io/AutoBan/\" target=\"_blank\" rel=\"noopener noreferrer\">belgelere</a> bakabilirsin.",
   "lang_qc_note": "QuickConnect hakkında not",

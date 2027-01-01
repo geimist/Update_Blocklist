@@ -1,6 +1,6 @@
 [app]
 app_name="AutoBan"
-app_desc="Automatikusan importálja az IP-tiltólistákat a DSM IP-tiltólistájába."
+app_desc="IP-tiltólistákat importál a DSM-be, és igény szerint a webhelyeket és a fordított proxyt is védi."
 import_failed="{0}"
 import_recovered="{0}"
 nginx_off="{0}"

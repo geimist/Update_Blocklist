@@ -1,6 +1,6 @@
 [app]
 app_name="AutoBan"
-app_desc="自动将 IP 封锁列表导入 DSM 的 IP 封锁列表。"
+app_desc="将 IP 封锁列表导入 DSM，并可选择保护网站和反向代理。"
 import_failed="{0}"
 import_recovered="{0}"
 nginx_off="{0}"

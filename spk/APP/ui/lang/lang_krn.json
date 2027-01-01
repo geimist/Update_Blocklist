@@ -1,6 +1,6 @@
 {
   "lang_app_title": "AutoBan",
-  "lang_app_lead": "IP 차단 목록을 DSM IP 차단 목록으로 자동으로 가져옵니다.",
+  "lang_app_lead": "IP 차단 목록을 DSM으로 가져오고, 원하면 웹사이트와 역방향 프록시도 보호합니다.",
   "lang_section_howto": "AutoBan 정보",
   "lang_howto_body": "<strong>AutoBan</strong>은 알려진 공격자로부터 Synology를 보호합니다. 이 패키지는 <a href=\"https://www.blocklist.de/en/index.html\" target=\"_blank\" rel=\"noopener noreferrer\">blocklist.de</a> 등에서 최신 차단 목록을 정기적으로 다운로드하고 주소를 DSM의 차단 목록에 추가합니다. 이미 다른 곳에서 공격으로 적발된 상대는 첫 비밀번호를 시도하기도 전에 거부됩니다. 자세한 내용은 <a href=\"https://geimist.github.io/AutoBan/\" target=\"_blank\" rel=\"noopener noreferrer\">문서</a>를 참고하세요.",
   "lang_qc_note": "QuickConnect 관련 안내",

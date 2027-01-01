@@ -1,6 +1,6 @@
 {
   "lang_app_title": "AutoBan",
-  "lang_app_lead": "自动将 IP 封锁列表导入 DSM 的 IP 封锁列表。",
+  "lang_app_lead": "将 IP 封锁列表导入 DSM，并可选择保护网站和反向代理。",
   "lang_section_howto": "关于 AutoBan",
   "lang_howto_body": "<strong>AutoBan</strong> 保护你的 Synology 免受已知攻击者的侵害。该套件会定期下载最新的封锁列表（例如来自 <a href=\"https://www.blocklist.de/en/index.html\" target=\"_blank\" rel=\"noopener noreferrer\">blocklist.de</a>），并将其中的地址添加到 DSM 的封锁列表。已在别处因攻击被发现的来源，在你的设备上尝试第一个密码之前就会被拒绝。更多信息请参阅<a href=\"https://geimist.github.io/AutoBan/\" target=\"_blank\" rel=\"noopener noreferrer\">文档</a>。",
   "lang_qc_note": "关于 QuickConnect 的说明",

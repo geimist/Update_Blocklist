@@ -1,6 +1,6 @@
 [app]
 app_name="AutoBan"
-app_desc="IP ブロックリストを DSM の IP ブロックリストへ自動的に取り込みます。"
+app_desc="IP ブロックリストを DSM に取り込み、必要に応じてウェブサイトとリバースプロキシも保護します。"
 import_failed="{0}"
 import_recovered="{0}"
 nginx_off="{0}"

@@ -7,28 +7,30 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header>
-    <img src="images/icon_64.png" alt="" width="48" height="48">
-    <div>
-      <h1 data-i18n="lang_app_title">AutoBan</h1>
-      <p data-i18n="lang_app_lead">Importiert Sperrlisten in die DSM-IP-Blockliste.</p>
+  <div class="topbar">
+    <header>
+      <img src="images/icon_64.png" alt="" width="48" height="48">
+      <div>
+        <h1 data-i18n="lang_app_title">AutoBan</h1>
+        <p data-i18n="lang_app_lead">Importiert IP-Sperrlisten in DSM und schützt auf Wunsch auch Webseiten und Reverse Proxy.</p>
+      </div>
+      <div class="status-bar">
+        <button type="button" id="reload" class="icon-btn" data-i18n-title="lang_buttonreload" aria-label="Aktualisieren">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>
+          </svg>
+        </button>
+        <div class="status" id="status"></div>
+      </div>
+    </header>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="open-overview" aria-controls="tab-overview" aria-selected="true" data-i18n="lang_tab_overview">Übersicht</button>
+      <button type="button" role="tab" id="open-settings" aria-controls="tab-settings" aria-selected="false" tabindex="-1" data-i18n="lang_section_settings">Einstellungen</button>
+      <button type="button" role="tab" id="open-protect" aria-controls="tab-protect" aria-selected="false" tabindex="-1" data-i18n="lang_tab_protect" hidden>Webseiten-Schutz</button>
+      <button type="button" role="tab" id="open-system" aria-controls="tab-system" aria-selected="false" tabindex="-1" data-i18n="lang_tab_system">System</button>
     </div>
-    <div class="status-bar">
-      <button type="button" id="reload" class="icon-btn" data-i18n-title="lang_buttonreload" aria-label="Aktualisieren">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>
-        </svg>
-      </button>
-      <div class="status" id="status"></div>
-    </div>
-  </header>
-  <div class="tabs" role="tablist">
-    <button type="button" role="tab" id="open-overview" aria-controls="tab-overview" aria-selected="true" data-i18n="lang_tab_overview">Übersicht</button>
-    <button type="button" role="tab" id="open-settings" aria-controls="tab-settings" aria-selected="false" tabindex="-1" data-i18n="lang_section_settings">Einstellungen</button>
-    <button type="button" role="tab" id="open-protect" aria-controls="tab-protect" aria-selected="false" tabindex="-1" data-i18n="lang_tab_protect" hidden>Webseiten-Schutz</button>
-    <button type="button" role="tab" id="open-system" aria-controls="tab-system" aria-selected="false" tabindex="-1" data-i18n="lang_tab_system">System</button>
+    <div id="run-progress" class="run-progress" aria-hidden="true"></div>
   </div>
-  <div id="run-progress" class="run-progress" aria-hidden="true"></div>
   <main>
     <div id="works-banner" class="works-banner" hidden>
       <div class="works-ask">

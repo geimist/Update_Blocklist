@@ -1,6 +1,6 @@
 [app]
 app_name="AutoBan"
-app_desc="IP 차단 목록을 DSM IP 차단 목록으로 자동으로 가져옵니다."
+app_desc="IP 차단 목록을 DSM으로 가져오고, 원하면 웹사이트와 역방향 프록시도 보호합니다."
 import_failed="{0}"
 import_recovered="{0}"
 nginx_off="{0}"

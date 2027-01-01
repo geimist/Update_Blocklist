@@ -102,6 +102,17 @@ cp -R "$root/APP/." "$app/"
 rm -f "$app/bin/ui-bin/ab-api-i686" "$app/bin/ui-bin/ab-api-x86_64"
 # SRM has no nginx, so nothing to guard there.
 rm -f "$app/bin/autoban-guard.sh" "$app/bin/autoban-counter.sh"
+# The DSM packages also mention the website protection in the description, which does
+# not exist here. So take the description from INFO of this package.
+for f in "$app"/ui/lang/lang_*.json; do
+    l=${f##*/lang_}; l=${l%.json}
+    desc=$(sed -n "s/^description_$l=\"\(.*\)\"\$/\1/p" "$root/$pkg_dir/INFO")
+    sed -i.bak "s|\(\"lang_app_lead\": \"\)[^\"]*|\1$desc|" "$f"
+    sed -i.bak "s|^app_desc=.*|app_desc=\"$desc\"|" "$app/ui/texts/$l/strings"
+    rm -f "$f.bak" "$app/ui/texts/$l/strings.bak"
+    { [ -n "$desc" ] && grep -qF "$desc" "$f" && grep -qF "$desc" "$app/ui/texts/$l/strings"; } \
+        || { echo "no description for $l" >&2; exit 1; }
+done
 for b in bash-armv7-hf-static bash-aarch64-static; do
     if [ ! -f "$root/$pkg_dir/bash/$b" ]; then
         echo "$pkg_dir/bash/$b fehlt" >&2

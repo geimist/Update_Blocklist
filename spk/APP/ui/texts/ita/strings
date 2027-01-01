@@ -1,6 +1,6 @@
 [app]
 app_name="AutoBan"
-app_desc="Importa automaticamente elenchi di blocco IP nell'elenco di blocco IP di DSM."
+app_desc="Importa elenchi di blocco IP in DSM e, se vuoi, protegge anche i siti web e il proxy inverso."
 import_failed="{0}"
 import_recovered="{0}"
 nginx_off="{0}"
