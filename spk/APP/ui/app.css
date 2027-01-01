@@ -544,7 +544,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 .chart svg .frame { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
 .chart-legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 20px; font-size: 13px; color: var(--muted); }
 .chart svg + .chart-legend { margin-top: 12px; }
-.chart-legend > span { display: inline-flex; align-items: baseline; gap: 7px; }
+.chart-legend > span { display: inline-flex; align-items: baseline; gap: 7px; cursor: help; }
 .chart-legend strong { color: var(--ink); font-size: 17px; font-weight: 600; }
 .chart-legend time { margin-left: auto; font-size: 12px; }
 .chart .key { flex: 0 0 auto; align-self: center; width: 14px; height: 3px; border-radius: 2px; background: currentColor; }

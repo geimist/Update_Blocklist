@@ -93,7 +93,7 @@ run_tar() {
 }
 # SRM hat kein /bin/bash. Das Paket bringt statische bash-Binaries mit (PKG_SRM/bash), und
 # srm_bash_link (scripts/srm-bash) verlinkt bin/bash beim Installieren/Starten auf die passende.
-# Die beiden Skripte bekommen dafuer den SRM-Shebang. Das passiert nur in einer Kopie von APP,
+# Die Skripte bekommen dafuer den SRM-Shebang. Das passiert nur in einer Kopie von APP,
 # damit die DSM-Pakete (build_spk.sh) unveraendert #!/bin/bash behalten.
 app="$stage/app"
 mkdir -p "$app"
@@ -101,7 +101,8 @@ cp -R "$root/APP/." "$app/"
 # SRM runs on ARM only. Drop the x86 builds of ab-api that build_binaries.sh leaves behind.
 rm -f "$app/bin/ui-bin/ab-api-i686" "$app/bin/ui-bin/ab-api-x86_64"
 # SRM has no nginx, so nothing to guard there.
-rm -f "$app/bin/autoban-guard.sh" "$app/bin/autoban-counter.sh"
+rm -f "$app/bin/autoban-guard.sh"
+chmod 755 "$app/bin/autoban-counter.sh"
 # The DSM packages also mention the website protection in the description, which does
 # not exist here. So take the description from INFO of this package.
 for f in "$app"/ui/lang/lang_*.json; do
@@ -125,7 +126,7 @@ mkdir -p "$app/share/bash"
 for f in COPYING COPYRIGHT-musl bash.txt build-bash.sh; do
     [ ! -f "$root/$pkg_dir/bash/$f" ] || cp "$root/$pkg_dir/bash/$f" "$app/share/bash/$f"
 done
-for f in update_blocklist.sh autoban-scheduler.sh; do
+for f in update_blocklist.sh autoban-scheduler.sh autoban-counter.sh; do
     sed -i.bak '1s|^#!.*|#!/var/packages/AutoBan/target/bin/bash|' "$app/bin/$f"
     rm -f "$app/bin/$f.bak"
     head -1 "$app/bin/$f" | grep -q '^#!/var/packages/AutoBan/target/bin/bash$' || { echo "shebang in $f nicht gesetzt" >&2; exit 1; }

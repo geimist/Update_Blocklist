@@ -40,15 +40,18 @@ ensure_guard() {
     nohup "$GUARD" >> "${PKG_VAR}/log/guard.log" 2>&1 &
 }
 
-# Starts the counter for attempts of blocked addresses if it is turned on.
+# Starts the counter for attempts of blocked addresses if it is turned on, and ends it
+# if it is turned off. On SRM ab-api is not root and cannot end it.
 ensure_counter() {
-    local pid
+    local pid state
     [ -x "$COUNTER" ] || return 0
+    state=$(sqlite3 "$APP_DB" "SELECT value FROM state WHERE key='hits_state';" 2>/dev/null)
     pid=$(cat "${PKG_VAR}/counter.pid" 2>/dev/null || true)
     if [ -n "$pid" ] && grep -q 'autoban-counter\.sh' "/proc/${pid}/cmdline" 2>/dev/null; then
+        [ "$state" != off ] || kill "$pid" 2>/dev/null
         return 0
     fi
-    [ "$(sqlite3 "$APP_DB" "SELECT value FROM state WHERE key='hits_state';" 2>/dev/null)" = on ] || return 0
+    [ "$state" = on ] || return 0
     nohup "$COUNTER" >/dev/null 2>&1 &
 }
 

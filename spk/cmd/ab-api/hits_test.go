@@ -55,8 +55,35 @@ func TestHitsNotAvailable(t *testing.T) {
 	}
 }
 
+// The SRM package has the counter, but not the guard.
+func TestHitsOnRouter(t *testing.T) {
+	e := newHitsEnv(t)
+	started := filepath.Join(e.root, "started")
+	e.write("target/bin/autoban-counter.sh", "#!/bin/sh\ntouch '"+started+"'\n", 0o755)
+	db, err := e.s.db()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`INSERT INTO hits VALUES(?,1,2,3)`, time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	code, out := e.call("POST", "", `{"do":"on"}`, "application/json")
+	if code != http.StatusOK || !out.Available || !out.Enabled || out.Web {
+		t.Fatalf("on: %d %+v", code, out)
+	}
+	if len(out.Days) != 1 || out.Days[0].Other != 6 || out.Days[0].WebOpen != 0 || out.Days[0].WebDenied != 0 {
+		t.Fatalf("not one sum: %+v", out.Days)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if _, err := os.Stat(started); err == nil {
+		t.Fatal("only the scheduler may start the counter")
+	}
+}
+
 func TestHitsDays(t *testing.T) {
 	e := newHitsEnv(t)
+	e.write("target/bin/autoban-guard.sh", "", 0o755)
 	e.write("target/bin/autoban-counter.sh", "", 0o755)
 	db, err := e.s.db()
 	if err != nil {
@@ -102,6 +129,7 @@ func TestHitsDays(t *testing.T) {
 
 func TestHitsSwitch(t *testing.T) {
 	e := newHitsEnv(t)
+	e.write("target/bin/autoban-guard.sh", "", 0o755)
 	e.write("target/bin/autoban-counter.sh", "#!/bin/sh\necho x > '"+e.root+"/started'\n", 0o755)
 	if code, _ := e.call("POST", "", `do=on`, "application/x-www-form-urlencoded"); code != http.StatusUnsupportedMediaType {
 		t.Errorf("form was accepted: %d", code)

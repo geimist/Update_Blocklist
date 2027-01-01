@@ -14,6 +14,7 @@
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/statfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -143,6 +144,20 @@ static void write_live(int fd, const struct hit_sums *s)
         fail("live file");
 }
 
+/* The live file is written up to once per second, so it must never end up on flash. */
+static int open_live(void)
+{
+    static const char *files[] = {"/run/" HIT_LIVE, "/var/run/" HIT_LIVE};
+    static const char *dirs[] = {"/run", "/var/run"};
+    struct statfs f;
+    int i;
+    for (i = 0; i < 2; i++)
+        if (statfs(dirs[i], &f) == 0 && ((unsigned long)f.f_type == 0x01021994ul || (unsigned long)f.f_type == 0x858458f6ul))
+            return open(files[i], O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0644);
+    errno = ENODEV;
+    return -1;
+}
+
 int hit_counter_run(const char *sqlite, const char *db, uid_t uid, gid_t gid)
 {
     static struct hit_seen seen;
@@ -176,9 +191,9 @@ int hit_counter_run(const char *sqlite, const char *db, uid_t uid, gid_t gid)
     sigaction(SIGINT, &act, NULL);
     sigaction(SIGHUP, &act, NULL);
 
-    live = open(HIT_LIVE, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0644);
+    live = open_live();
     if (live < 0)
-        return fail(HIT_LIVE);
+        return fail("live file in /run");
     if (flock(live, LOCK_EX | LOCK_NB) != 0)
         return HIT_BUSY;
     n = pread(live, text, sizeof text - 1, 0);

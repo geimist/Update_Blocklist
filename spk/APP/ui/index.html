@@ -53,7 +53,7 @@
     <p id="legacy-task" class="legacy-warn" role="status" hidden></p>
     <div id="tab-overview" class="panel" role="tabpanel" aria-labelledby="open-overview">
       <div class="tiles">
-        <div class="tile" id="tile-list">
+        <div class="tile" id="tile-list" data-help="lang_chart_help_total">
           <button type="button" class="tile-open" data-i18n="lang_tile_list"></button>
           <div class="tile-value"><span class="tile-dot" id="tile-list-dot" hidden></span><strong id="tile-list-value">–</strong></div>
           <div class="tile-note" id="tile-list-note"></div>
@@ -115,9 +115,9 @@
                 <thead>
                   <tr>
                     <th data-i18n="lang_stats_time">Zeit</th>
-                    <th data-i18n="lang_hits_denied">Webseiten, Schutz aktiv</th>
-                    <th data-i18n="lang_hits_open">Webseiten, Schutz aus</th>
-                    <th data-i18n="lang_hits_other">Übrige Ports</th>
+                    <th data-hits="web" data-i18n="lang_hits_denied">Webseiten, Schutz aktiv</th>
+                    <th data-hits="web" data-i18n="lang_hits_open">Webseiten, Schutz aus</th>
+                    <th id="hits-other" data-i18n="lang_hits_other">Übrige Ports</th>
                   </tr>
                 </thead>
                 <tbody></tbody>
@@ -296,7 +296,8 @@
       </section>
       <section id="hits" hidden>
         <h2 data-i18n="lang_section_hits">Zugriffsversuche gesperrter Adressen</h2>
-        <p class="howto-text" data-i18n="lang_hits_lead"></p>
+        <p class="howto-text" data-hits="web" data-i18n="lang_hits_lead"></p>
+        <p class="howto-text" data-hits="router" data-i18n="lang_hits_lead_router" hidden></p>
         <div class="protect-state">
           <span id="hits-dot" class="protect-dot" aria-hidden="true"></span>
           <div>
@@ -313,8 +314,9 @@
           <summary data-i18n="lang_protect_more">Gut zu wissen</summary>
           <ul>
             <li data-i18n="lang_hits_more_count"></li>
-            <li data-i18n="lang_hits_more_web"></li>
-            <li data-i18n="lang_hits_more_other"></li>
+            <li data-hits="web" data-i18n="lang_hits_more_web"></li>
+            <li data-hits="web" data-i18n="lang_hits_more_other"></li>
+            <li data-hits="router" data-i18n="lang_hits_more_router" hidden></li>
             <li data-i18n="lang_hits_more_hidden"></li>
             <li data-i18n="lang_hits_more_privacy"></li>
           </ul>

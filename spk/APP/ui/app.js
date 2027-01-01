@@ -40,7 +40,7 @@ function applyI18n() {
   document.querySelectorAll("[data-help]").forEach((el) => {
     const text = t(el.dataset.help);
     el.dataset.tip = text;
-    el.setAttribute("aria-label", text);
+    if (el.tagName === "BUTTON") el.setAttribute("aria-label", text);
   });
   document.title = t("lang_app_title");
   fillWorksAsk(telemetryInfo);
@@ -91,16 +91,16 @@ function hideFieldTip() {
 
 function bindFieldTips() {
   document.addEventListener("mouseover", (ev) => {
-    const btn = ev.target.closest && ev.target.closest("button.info");
+    const btn = ev.target.closest && ev.target.closest("[data-tip]");
     if (btn) placeFieldTip(btn);
     else hideFieldTip();
   });
   document.addEventListener("focusin", (ev) => {
-    const btn = ev.target.closest && ev.target.closest("button.info");
+    const btn = ev.target.closest && ev.target.closest("[data-tip]");
     if (btn) placeFieldTip(btn);
   });
   document.addEventListener("focusout", (ev) => {
-    const btn = ev.target.closest && ev.target.closest("button.info");
+    const btn = ev.target.closest && ev.target.closest("[data-tip]");
     if (btn) hideFieldTip();
   });
   window.addEventListener("scroll", hideFieldTip, true);
@@ -545,11 +545,20 @@ function drawRunTiles() {
   drawTile("run", when.toLocaleString(undefined, options), note, dot);
 }
 
+/* On a router the tab only contains the counter. */
+function drawProtectTab() {
+  const tab = document.getElementById("open-protect");
+  const web = !!(protectInfo && protectInfo.available);
+  tab.hidden = !web && !(hitsInfo && hitsInfo.available);
+  tab.dataset.i18n = !web && hitsInfo && !hitsInfo.web ? "lang_chart_hits" : "lang_tab_protect";
+  tab.textContent = t(tab.dataset.i18n);
+}
+
 function drawProtectTile() {
   const p = protectInfo;
   const box = document.getElementById("tile-protect");
   box.hidden = !(p && p.available);
-  document.getElementById("open-protect").hidden = box.hidden;
+  drawProtectTab();
   if (box.hidden) return;
   const off = p.status === "off" || p.status === "disabled";
   const confirming = p.status === "pending" && p.active;
@@ -571,7 +580,7 @@ function drawHitsTile() {
   const notes = [];
   if (denied || !open) notes.push(fill("lang_tile_hits_note", { count: denied.toLocaleString() }));
   if (open) notes.push(fill("lang_tile_hits_open", { count: open.toLocaleString() }));
-  drawTile("hits", (open + denied + (today.other || 0)).toLocaleString(), notes.join(", "));
+  drawTile("hits", (open + denied + (today.other || 0)).toLocaleString(), info.web ? notes.join(", ") : "");
 }
 
 /* One chart is visible, the attempts only if there is something to show. */
@@ -654,12 +663,14 @@ const HISTORY_CHART = {
   empty: "lang_chart_empty",
   panels: [
     { height: 220, series: [
-      { key: "total", type: "area", label: "lang_chart_total" },
-      { key: "online", type: "line", label: "lang_chart_online" },
-      { key: "added", type: "bar", label: "lang_chart_added" },
+      { key: "total", type: "area", label: "lang_chart_total", help: "lang_chart_help_total" },
+      { key: "online", type: "line", label: "lang_chart_online", help: "lang_chart_help_online" },
+      { key: "added", type: "bar", label: "lang_chart_added", help: "lang_chart_help_added" },
     ] },
   ],
 };
+/* A router has no websites, so there is only one sum. */
+const ROUTER_HITS = [{ key: "other", type: "stack", label: "lang_chart_hits", help: "lang_hits_more_router" }];
 /* Attempts add up, so the numbers above the chart are sums of the whole range. */
 const HITS_CHART = {
   id: "hits-chart",
@@ -667,9 +678,9 @@ const HITS_CHART = {
   sum: true,
   panels: [
     { height: 220, series: [
-      { key: "web_denied", type: "stack", label: "lang_hits_denied" },
-      { key: "web_open", type: "stack", label: "lang_hits_open" },
-      { key: "other", type: "stack", label: "lang_hits_other" },
+      { key: "web_denied", type: "stack", label: "lang_hits_denied", help: "lang_hits_more_web" },
+      { key: "web_open", type: "stack", label: "lang_hits_open", help: "lang_hits_more_web" },
+      { key: "other", type: "stack", label: "lang_hits_other", help: "lang_hits_more_other" },
     ] },
   ],
 };
@@ -899,6 +910,9 @@ function drawChart(chart, points) {
     const head = htmlEl("div", "chart-legend");
     for (const item of panel.series) {
       const entry = htmlEl("span");
+      entry.dataset.tip = t(item.help);
+      entry.tabIndex = 0;
+      entry.setAttribute("aria-describedby", "field-tip");
       entry.append(
         htmlEl("i", `key c-${item.key} ${item.type}`),
         htmlEl("span", "", t(item.label)),
@@ -1028,7 +1042,7 @@ async function loadChart() {
   drawChart(HISTORY_CHART, points);
 }
 
-/* Attempts of blocked addresses. The counter does not exist on SRM. */
+/* Attempts of blocked addresses */
 let hitsTimer = 0;
 let hitsInfo = null;
 
@@ -1036,6 +1050,13 @@ function setHits(info) {
   hitsInfo = info;
   const box = document.getElementById("hits");
   box.hidden = !info.available;
+  drawProtectTab();
+  for (const el of document.querySelectorAll("[data-hits]")) el.hidden = (el.dataset.hits === "web") !== info.web;
+  if (!info.web) {
+    HITS_CHART.panels[0].series = ROUTER_HITS;
+    document.getElementById("hits-other").dataset.i18n = "lang_chart_hits";
+    setText("hits-other", t("lang_chart_hits"));
+  }
   drawHitsTile();
   drawChartKind();
   if (box.hidden) return;

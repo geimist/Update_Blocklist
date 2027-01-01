@@ -23,6 +23,7 @@ type hitStatus struct {
 	Available bool           `json:"available"`
 	Enabled   bool           `json:"enabled"`
 	Running   bool           `json:"running"`
+	Web       bool           `json:"web"` // false on SRM: all ports are one sum
 	Days      []appdb.HitDay `json:"days"`
 }
 
@@ -41,6 +42,9 @@ func liveHits() (appdb.HitHour, bool) {
 		dir = "/run"
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "autoban.hits"))
+	if os.IsNotExist(err) && dir == "/run" {
+		b, err = os.ReadFile("/var/run/autoban.hits") // the helper uses it if /run is not in RAM
+	}
 	if err != nil {
 		return appdb.HitHour{}, false
 	}
@@ -67,11 +71,18 @@ func (s *server) readHits(db *sql.DB, span int) (hitStatus, error) {
 		live = &h
 	}
 	out.Days, err = appdb.HitDays(db, span, live)
+	// Without the protection (SRM) there are no websites to tell apart.
+	out.Web = s.protectionAvailable()
+	if !out.Web {
+		for i, d := range out.Days {
+			out.Days[i].Other = d.Other + d.WebOpen + d.WebDenied
+			out.Days[i].WebOpen, out.Days[i].WebDenied = 0, 0
+		}
+	}
 	return out, err
 }
 
 func (s *server) handleHits(w http.ResponseWriter, r *http.Request) {
-	// The SRM package does not contain the counter.
 	if st, err := os.Stat(s.counterScript()); err != nil || !st.Mode().IsRegular() {
 		if r.Method == http.MethodGet {
 			writeJSON(w, http.StatusOK, hitStatus{Days: []appdb.HitDay{}})
@@ -124,6 +135,11 @@ func (s *server) handleHits(w http.ResponseWriter, r *http.Request) {
 func (s *server) setCounter(db *sql.DB, state string) error {
 	if _, err := db.Exec(`INSERT OR REPLACE INTO state(key, value) VALUES('hits_state', ?)`, state); err != nil {
 		return err
+	}
+	// On SRM ab-api is not root, but the scheduler is. So only the scheduler starts
+	// and ends the counter there, within about 30 seconds.
+	if !s.protectionAvailable() {
+		return nil
 	}
 	if state == "off" {
 		killPidFile(filepath.Join(s.varDir, "counter.pid"), "autoban-counter")

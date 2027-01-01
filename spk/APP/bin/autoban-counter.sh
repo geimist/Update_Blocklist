@@ -1,8 +1,8 @@
 #!/bin/bash
-# Counts connection attempts from blocked addresses (DSM only). "ab-helper count-hits"
+# Counts connection attempts from blocked addresses. "ab-helper count-hits"
 # listens, this script adds its sums to the table "hits" of app.db. No address is stored.
 #
-# ab-api and the scheduler start it while the key "hits_state" in the table "state"
+# The scheduler (on DSM also ab-api) starts it while the key "hits_state" in the table "state"
 # is "on". To stop it, send SIGTERM. The sums of the current hour are then stored.
 set -u
 PKG_VAR="/var/packages/AutoBan/var"

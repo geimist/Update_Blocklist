@@ -1,9 +1,10 @@
 1.3.0 [2026-12-31]
     ● New: optional protection for Web Station and the reverse proxy, because DSM does not apply its IP block list there (DSM 6 and 7). It is off by default and has to be confirmed within 5 minutes after turning it on
-    ● New: optional counter with a chart for connection attempts from blocked addresses, only sums per hour and no IP addresses are stored (DSM 6 and 7)
+    ● New: optional counter with a chart for connection attempts from blocked addresses, only sums per hour and no IP addresses are stored (DSM 6, DSM 7 and SRM)
     ● New layout with tabs and an overview. The schedule can be started and stopped there as well
     ● After an update the new features are introduced once
-    ● Redesigned history chart
+    ● Redesigned history chart with explanations for each color
+    ● The overview now explains why more addresses are blocked than the lists currently contain
     ● AutoBan now warns and asks before imported addresses are blocked permanently (expiry 0 days), because such entries never expire, even if the setting is changed later
     ● The question whether AutoBan works is now only shown at the top in beta versions. The answer can still be changed in the advanced settings
     ● Bug fix for the wrong UI language with some browser languages (Japanese, Spanish, Norwegian, Brazilian Portuguese and Traditional Chinese), if the display language in DSM follows the browser

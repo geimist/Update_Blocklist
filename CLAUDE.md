@@ -91,9 +91,9 @@ UI ─> index.cgi ─> ab-api ────────────────�
 - **`spk/internal/sysdb`** is not imported by `ab-api`, despite its package comment. Changes to write behaviour belong in the C helper.
 - **`autoban-scheduler.sh`** is an endless loop started by `start-stop-status`. It reads the interval and on/off switch from `app.db`; the DSM Task Scheduler is not involved.
 - **`autoban-guard.sh`** (DSM only, not in the SRM package) runs `ab-helper nginx-check` every minute while the nginx protection is on. The scheduler starts it and restarts it if it dies. Its state is in the table `state` of `app.db` (`nginx_*`). When in doubt it removes the rules: nobody may lose access to the device.
-- **`autoban-counter.sh`** (DSM only, not in the SRM package) runs `ab-helper count-hits` while `hits_state` in the table `state` is `on`. The helper listens passively for new TCP connections from blocked addresses, drops root after reading the list and ends when the list changes. Sums of the current hour are only in `/run/autoban.hits`, older ones in the table `hits`. Never store IP addresses.
+- **`autoban-counter.sh`** runs `ab-helper count-hits` while `hits_state` in the table `state` is `on`. The helper listens passively for new TCP connections from blocked addresses, drops root after reading the list and ends when the list changes. Sums of the current hour are only in `/run/autoban.hits`, older ones in the table `hits`. Never store IP addresses. On SRM `ab-api` is not root, so only the scheduler starts and ends it there, and the UI shows one sum for all ports.
 - **`spk/update_blocklist.sh`** detects package mode from its path or from `AUTOBAN_ROOT`. Flow: backup, download, comparison with the current entries, optional GeoIP filter, then delete/renew/insert in one transaction (`apply-batch`). If the download fails, the existing entries stay unchanged.
-- **UI** (`spk/APP/ui`): `autoban.js` is only the DSM window with an iframe; the actual UI is `index.html` and `app.js`, with no build step. Four tabs: overview, settings, website protection (hidden on SRM) and system.
+- **UI** (`spk/APP/ui`): `autoban.js` is only the DSM window with an iframe; the actual UI is `index.html` and `app.js`, with no build step. Four tabs: overview, settings, website protection (on SRM only the counter) and system.
 
 ## What has to change together
 

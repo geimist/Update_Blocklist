@@ -9,7 +9,7 @@
  * Output on stdout, one line each:
  *   hit HOUR WEB_OPEN WEB_DENIED OTHER   sums to be added to the table "hits"
  *   reload                               start me again, the list has changed
- * The sums of the current hour are in HIT_LIVE. No address is ever stored.
+ * The sums of the current hour are in the file HIT_LIVE in /run. No address is ever stored.
  *
  * Exit codes: 0 = reload or ended by a signal, 1 = error, 5 = already running.
  */
@@ -18,7 +18,7 @@
 
 #include <sys/types.h>
 
-#define HIT_LIVE "/run/autoban.hits"
+#define HIT_LIVE "autoban.hits"
 #define HIT_BUSY 5
 
 int hit_counter_run(const char *sqlite, const char *db, uid_t uid, gid_t gid);
