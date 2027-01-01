@@ -56,7 +56,7 @@ Der Webserver geht bei jeder Anfrage alle Regeln durch. Wie viele er verträgt, 
 |---|---|---|
 | Container über einen eigenen Port | Die Anfrage geht am Reverse Proxy vorbei. | Richte einen Eintrag im Reverse Proxy ein und leite den Port des Containers im Router nicht weiter. |
 | Pakete anderer Anbieter mit eigenem Port | Viele fragen die Blockliste von DSM nicht ab. | Verbinde dich per VPN, oder nutze den Reverse Proxy, falls das Paket das unterstützt. |
-| Einträge mit Zugriffskontrollprofil | Das Profil ersetzt die Regeln von AutoBan. | Lass im Profil nur Adressen zu, die du kennst. |
+| Einträge mit Zugriffskontrollprofil | Das Profil ersetzt die Regeln von AutoBan. | Lass im Profil nur Adressen zu, die du kennst, und verweigere am Ende alle anderen: `0.0.0.0/0` und für IPv6 `::/0`. Ohne diese letzten Regeln sperrt das Profil niemanden. |
 | QuickConnect-Relay | Dein NAS sieht die echte Adresse nicht. | Schalte den DSM-Zugriff über QuickConnect ab, wenn du ihn nicht brauchst. |
 | Proxy oder CDN auf einem anderen Gerät | Dein NAS sieht oft nur die Adresse des Proxys. | Sperre Angreifer am Proxy. |
 

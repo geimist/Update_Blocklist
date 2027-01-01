@@ -56,7 +56,7 @@ The web server goes through all rules for every request. How many it can take de
 |---|---|---|
 | Containers on their own port | The request bypasses the reverse proxy. | Create a reverse proxy entry, and don't forward the container's port on your router. |
 | Third-party packages on their own port | Many of them don't check DSM's block list. | Connect through a VPN, or use the reverse proxy if the package supports it. |
-| Entries with an access control profile | The profile replaces AutoBan's rules. | Allow only addresses you know in the profile. |
+| Entries with an access control profile | The profile replaces AutoBan's rules. | In the profile, allow only addresses you know, and deny all others at the end: `0.0.0.0/0`, and `::/0` for IPv6. Without these last rules, the profile blocks no one. |
 | QuickConnect relay | Your NAS does not see the real address. | Turn off DSM access through QuickConnect if you don't need it. |
 | A proxy or CDN on another device | Your NAS often sees only the proxy's address. | Block attackers on the proxy. |
 

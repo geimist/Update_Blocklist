@@ -303,7 +303,9 @@ Jeder Test auf DSM 6 und DSM 7. **Bestanden heißt: Die DSM-Oberfläche ist dana
 - **Neue Wartezeit nach dem Neustart, DSM 7.4.1 mit 1.2.5.4:** erste Antwort von DSM nach 42 s, Regeln nach 344 s zurück, also gut 5 Minuten später. Webseiten und DSM bis dahin frei. DSM 6.2.4 mit 1.2.5.9: DSM antwortet nach 43 s, Regeln nach 364 s zurück, bis dahin alles frei.
 - **Beobachtung auf DSM 6.2.4 (31.12.2026):** `synopkg status Docker` meldete während der Tests zeitweise „stopped“, obwohl `dockerd` laut Protokoll durchlief. Mit einzeln nachgespielten Schritten nicht reproduzierbar, Ursache offen.
 - **Nach einem Absturz von nginx kann DSM selbst etwa 90 s fehlen, auch ohne AutoBan.** systemd beendet vor dem Neustart erst alle abhängigen Pakete, und `pkg-WebStation-fcgiwrap` ignoriert das Stoppsignal manchmal bis zum Timeout (einmal beobachtet auf DSM 7.4.1).
-- Offen: Reset (Nr. 5), Nr. 13, 14 und 18.
+- **Nr. 13, DSM 7.4.1 mit 1.2.5.22 (01.01.2027):** bestanden. Paketordner umbenannt, Neustart: DSM nach 38 s erreichbar, 0 Regeln in nginx. Nach dem Zurückbenennen und Starten war der Schutz von selbst wieder aktiv.
+- **Nr. 18, DSM 7.4.1 mit 1.2.5.22 (01.01.2027):** bestanden. Gesperrte Adresse bekommt beim Eintrag ohne Profil 403, beim Eintrag mit Profil gilt nur das Profil. Ein Profil, das nur Zulassungen enthält, sperrt niemanden. Steht jetzt in der Doku.
+- Offen: Reset (Nr. 5) und DSM-Update (Nr. 14), auf DSM 6 auch Nr. 13 und 18.
 
 ## Notausgang für Nutzer
 
