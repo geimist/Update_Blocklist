@@ -32,6 +32,7 @@ t() { # NAME SECONDS CONDITION
     echo "ok    $1 ($i s)"
 }
 cleanup() {
+    ip route del blackhole $B/32 2>/dev/null
     sys "DELETE FROM AutoBlockIP WHERE IPStd='test'"
     api action=hits '{"do":"off"}' >/dev/null; sleep 2
     app "DELETE FROM hits; INSERT INTO hits SELECT * FROM hits_saved; DROP TABLE hits_saved; DELETE FROM state WHERE key='hits_state'"
@@ -65,7 +66,10 @@ kill -9 "$(cat $P/var/counter.pid)"; t "script killed: helper ends as well" 5 '[
 t "script killed: comes back, sums are kept" 40 '[ -n "$(worker)" ] && [ "$(live)" = "${web2}4 " ]'
 w=$(worker); sleep 4; c() { awk '{print $14+$15}' "/proc/$w/stat"; }; a=$(c)
 sleep 10; b=$(c); echo "      idle: $((b - a)) ticks of CPU time in 10 s"
-"$SEND" $B "$IP" 443 60000 2 100 12000 >/dev/null; d=$(c); echo "      flood of 12,000 packets/s: $((d - b)) ticks, live $(live)"
+# The device answers every packet. Without this route the answers flood the router.
+ip route add blackhole $B/32
+"$SEND" $B "$IP" 443 60000 2 100 12000 >/dev/null; d=$(c); ip route del blackhole $B/32
+echo "      flood of 12,000 packets/s: $((d - b)) ticks, live $(live)"
 synopkg stop AutoBan >/dev/null 2>&1; t "package stopped: sums are stored" 1 '[ -z "$(worker)" ] && [ "$(stored | cut -d" " -f3)" = 4 ] && [ "$(live)" = "0 0 0 " ]'
 synopkg start AutoBan >/dev/null 2>&1; t "package started: counts again" 35 '[ -n "$(worker)" ]'
 api action=hits '{"do":"off"}' >/dev/null; t "turned off" 5 '[ -z "$(worker)" ] && [ ! -e $P/var/counter.pid ]'

@@ -56,6 +56,10 @@ packages_back() {
     done
     KILLED=
 }
+# The guard of an installed package removes rules every minute while the protection is off.
+# It would remove the rules of this test, and a config test at that moment fails.
+AUTOBAN=
+/usr/syno/bin/synopkg is_onoff AutoBan >/dev/null 2>&1 && AUTOBAN=1 && /usr/syno/bin/synopkg stop AutoBan >/dev/null 2>&1
 PACKAGES=$(running) KILLED=
 finish() {
     rm -f $BAD $BAD.off $SOCK $SOCK.old
@@ -64,6 +68,7 @@ finish() {
     grep -q " /run/autoban " /proc/mounts && umount /run/autoban
     "$H" nginx-remove >/dev/null 2>&1
     [ -z "$KILLED" ] || packages_back
+    [ -z "$AUTOBAN" ] || /usr/syno/bin/synopkg start AutoBan >/dev/null 2>&1
 }
 trap finish EXIT
 trap 'exit 1' INT TERM HUP
@@ -152,7 +157,7 @@ for ms in 0.02 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.2; do
     "$H" nginx-remove >/dev/null 2>&1
     "$H" nginx-apply >/dev/null 2>&1 & p=$!
     sleep $ms; kill -9 $p 2>/dev/null; wait $p 2>/dev/null
-    nginx -t -q -c /etc/nginx/nginx.conf >/dev/null 2>&1 || bad=$((bad + 1))
+    nginx -t -q -c /etc/nginx/nginx.conf 2>/tmp/ab-test-err || { bad=$((bad + 1)); grep emerg /tmp/ab-test-err; }
     [ -e $D/http.autoban.conf ] && [ ! -e $D/dsm.autoban.conf ] && bad=$((bad + 100))
 done
 sleep 1
