@@ -12,7 +12,8 @@
 #
 # "run" only reads the block list. It stops AutoBan, applies the rules for a moment
 # and removes them again, then it starts AutoBan again if it was running. DSM always
-# stays reachable through its own port, local networks are never blocked. If it was
+# stays reachable through its own port, local networks are never blocked. nginx is only
+# reloaded, never stopped, so other packages keep running. If it was
 # interrupted hard, a restart of the NAS or "bash measure_nginx_load.sh clean" is
 # enough to remove the rules. The output contains no IP addresses.
 
@@ -29,7 +30,7 @@ H=${AB_HELPER:-$P/target/bin/helper/ab-helper-$arch}
 die() { echo "STOP: $*"; exit 1; }
 get() { sed -n "s/^$1=//p" $STATUS 2>/dev/null; }
 # pids WORD: processes with this word in the command line
-pids() { local p; for p in /proc/[0-9]*; do [ "${p#/proc/}" != $$ ] && tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q "$1" && echo "${p#/proc/}"; done; }
+pids() { local p; for p in /proc/[0-9]*; do [ "${p#/proc/}" != $$ ] && tr '\0' ' ' 2>/dev/null < "$p/cmdline" | grep -q "$1" && echo "${p#/proc/}"; done; }
 up_ms() { awk '{printf "%d\n", $1 * 1000}' /proc/uptime; }
 # CPU time in ms: of a process, or of the finished children of this script
 cpu() { awk '{print ($14 + $15) * 10}' "/proc/$1/stat" 2>/dev/null; }
@@ -54,6 +55,16 @@ requests() {
     curl -s -m 60 -o /dev/null -w '%{time_total}\n' -H 'X-Forwarded-For: 198.51.100.7' "$URL?[1-300]" | tr , . | sort -n \
         | awk '{v[NR] = $1 * 1000} END {printf "median %.2f ms, 95 %% below %.2f ms (%d requests)\n", v[int(NR / 2) + 1], v[int(NR * 0.95)], NR}'
 }
+running() { local p; for p in /var/packages/*/; do p=$(basename "$p"); synopkg is_onoff "$p" >/dev/null 2>&1 && echo "$p"; done; }
+# Nothing here stops other packages. This is only a safety net.
+check_packages() {
+    local p now; now=" $(running | tr '\n' ' ')"
+    for p in $packages; do
+        case "$now" in *" $p "*) continue ;; esac
+        synopkg start "$p" >/dev/null 2>&1
+        if synopkg is_onoff "$p" >/dev/null 2>&1; then echo "package $p had stopped, started again"; else echo "WARNING: package $p is stopped, please start it in the Package Center"; fi
+    done
+}
 remove_rules() { "$H" nginx-remove >/dev/null 2>&1; }
 
 device() {
@@ -70,6 +81,7 @@ finish() {
     remove_rules
     if [ -e $D/http.autoban.conf ]; then echo "WARNING: the rules are still there, please run: bash $0 clean"; else echo "rules removed"; fi
     [ -z "$was_running" ] || { synopkg start AutoBan >/dev/null 2>&1; echo "AutoBan started again"; }
+    check_packages
 }
 
 run() {
@@ -83,6 +95,7 @@ run() {
 
     device
     was_running=$(pids 'autoban-scheduler\.sh')
+    packages=$(running)
     counter=''
     trap finish EXIT
     trap 'exit 1' INT TERM HUP

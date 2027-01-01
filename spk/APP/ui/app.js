@@ -31,6 +31,9 @@ function applyI18n() {
     el.title = text;
     el.setAttribute("aria-label", text);
   });
+  document.querySelectorAll("[data-i18n-label]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nLabel));
+  });
   document.querySelectorAll("[data-help]").forEach((el) => {
     const text = t(el.dataset.help);
     el.dataset.tip = text;
@@ -113,9 +116,52 @@ async function api(action, opts, query) {
   return data;
 }
 
+let noticeTimer = 0;
+
 function notice(text) {
-  document.getElementById("notice").replaceChildren(document.createTextNode(text));
+  const el = document.getElementById("notice");
+  el.textContent = text;
+  clearTimeout(noticeTimer);
+  // Errors stay longer, there is more to read.
+  if (text) noticeTimer = setTimeout(() => { el.textContent = ""; }, text.startsWith(t("lang_error")) ? 20000 : 6000);
 }
+
+/* Tabs */
+function openTab(name) {
+  for (const btn of document.querySelectorAll(".tabs button")) {
+    const on = btn.id === "open-" + name;
+    btn.setAttribute("aria-selected", String(on));
+    btn.tabIndex = on ? 0 : -1;
+    document.getElementById(btn.getAttribute("aria-controls")).hidden = !on;
+  }
+  window.scrollTo(0, 0);
+  drawProtectAlert();
+  fitCharts();
+}
+
+function tabOpen(name) {
+  return !document.getElementById("tab-" + name).hidden;
+}
+
+/* state: "" (nothing), "mark" or "mark bad" */
+function markTab(name, state) {
+  document.getElementById("open-" + name).className = state;
+}
+
+document.querySelector(".tabs").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button");
+  if (btn) openTab(btn.id.slice(5));
+});
+document.querySelector(".tabs").addEventListener("keydown", (ev) => {
+  const list = [...document.querySelectorAll(".tabs button:not([hidden])")];
+  const now = list.indexOf(document.activeElement);
+  const next = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: list.length - 1 }[ev.key];
+  if (next === undefined || now < 0) return;
+  ev.preventDefault();
+  const btn = list[(next + list.length) % list.length];
+  openTab(btn.id.slice(5));
+  btn.focus();
+});
 
 function clearWorksNotices() {
   const bannerNotice = document.getElementById("works-banner-notice");
@@ -376,6 +422,19 @@ function fillForm(s) {
   }
 }
 
+/* What the form looked like when it was loaded or saved last. */
+let savedForm = "";
+
+function formChanged() {
+  return savedForm !== "" && JSON.stringify(readForm()) !== savedForm;
+}
+
+function drawUnsaved() {
+  const changed = formChanged();
+  document.getElementById("unsaved").hidden = !changed;
+  markTab("settings", changed ? "mark" : "");
+}
+
 function readForm() {
   const form = document.getElementById("settings");
   const data = {};
@@ -436,6 +495,116 @@ function renderRuns(runs) {
   }
 }
 
+/* Overview */
+function drawTile(name, value, note, dot, link) {
+  setText(`tile-${name}-value`, value);
+  document.getElementById(`tile-${name}-value`).classList.toggle("long", value.length > 14);
+  // link: the note leads to where the feature is turned on
+  setText(`tile-${name}-note`, link ? t("lang_protect_on") + " ›" : note);
+  document.getElementById(`tile-${name}-note`).classList.toggle("link", !!link);
+  const el = document.getElementById(`tile-${name}-dot`);
+  el.hidden = dot === undefined;
+  el.className = "tile-dot " + (dot || "");
+}
+
+function newestRun() {
+  return latestRuns.reduce((best, run) => (!best || run.started_at > best.started_at ? run : best), null);
+}
+
+function drawRunTiles() {
+  const run = newestRun();
+  // New users first read what AutoBan does, later the text is out of the way.
+  const about = document.getElementById("about");
+  const home = document.getElementById(run ? "tab-system" : "tab-overview");
+  if (about.parentElement !== home) home[run ? "append" : "prepend"](about);
+  drawTile("list", run ? (run.count_after || 0).toLocaleString() : "–",
+    run ? fill("lang_tile_list_note", { count: (run.online_count || 0).toLocaleString() }) : "");
+  if (lastRunning) return drawTile("run", t("lang_running"), "", "wait");
+  if (!run) return drawTile("run", "–", t("lang_stats_empty"));
+  const when = new Date(run.started_at * 1000);
+  const options = { hour: "2-digit", minute: "2-digit" };
+  if (dayKey(run.started_at) !== dayKey(Date.now() / 1000)) Object.assign(options, { day: "numeric", month: "short" });
+  const good = run.status === "ok" || run.status === "recovery";
+  let note = good ? fill("lang_tile_run_added", { count: (run.added || 0).toLocaleString() }) : t("lang_status_" + run.status);
+  if (scheduler === false) note += " · " + t("lang_scheduler_off");
+  // Green only while new runs follow. Before the first answer there is no dot.
+  const dot = !good ? "bad" : scheduler ? "good" : scheduler === false ? "" : undefined;
+  drawTile("run", when.toLocaleString(undefined, options), note, dot);
+}
+
+function drawProtectTile() {
+  const p = protectInfo;
+  const box = document.getElementById("tile-protect");
+  box.hidden = !(p && p.available);
+  document.getElementById("open-protect").hidden = box.hidden;
+  if (box.hidden) return;
+  const off = p.status === "off" || p.status === "disabled";
+  const confirming = p.status === "pending" && p.active;
+  const status = t("lang_protect_status_" + (off ? "off" : confirming ? "active" : p.status));
+  let note = "";
+  if (confirming) note = t("lang_tile_confirm");
+  else if (p.status === "active") note = protectCovered("lang_tile_covered", p);
+  drawTile("protect", status.replace(/[.。]$/, ""), note, !p.guard && p.status !== "off" ? "bad" : PROTECT_DOTS[p.status] || "", off);
+}
+
+function drawHitsTile() {
+  const info = hitsInfo;
+  document.getElementById("tile-hits").hidden = !info.available;
+  if (!info.available) return;
+  if (!info.enabled) return drawTile("hits", t("lang_hits_status_off").replace(/[.。]$/, ""), "", "", true);
+  const today = info.days.find((point) => point.day === dayKey(Date.now() / 1000)) || {};
+  const open = today.web_open || 0;
+  const denied = today.web_denied || 0;
+  const notes = [];
+  if (denied || !open) notes.push(fill("lang_tile_hits_note", { count: denied.toLocaleString() }));
+  if (open) notes.push(fill("lang_tile_hits_open", { count: open.toLocaleString() }));
+  drawTile("hits", (open + denied + (today.other || 0)).toLocaleString(), notes.join(", "));
+}
+
+/* One chart is visible, the attempts only if there is something to show. */
+let chartKind = "list";
+
+function drawChartKind() {
+  const info = hitsInfo;
+  const both = !!(info && info.available && (info.enabled || info.days.length));
+  const kind = both ? chartKind : "list";
+  document.getElementById("chart-kind").hidden = !both;
+  document.getElementById("chart-title").hidden = both;
+  document.getElementById("list-plot").hidden = kind !== "list";
+  document.getElementById("hits-plot").hidden = kind !== "hits";
+  for (const btn of document.querySelectorAll("#chart-kind button")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.kind === kind));
+  }
+  fitCharts();
+}
+
+/* A chart that was drawn while it was hidden has the wrong width. */
+function fitCharts() {
+  for (const chart of [HISTORY_CHART, HITS_CHART]) {
+    const w = Math.round(document.getElementById(chart.id).clientWidth);
+    if (w && chart.points && chart.points.length && w !== chart.width) drawChart(chart, chart.points);
+  }
+}
+
+function showChart(kind) {
+  chartKind = kind;
+  drawChartKind();
+  document.getElementById("charts").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+document.getElementById("chart-kind").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button");
+  if (btn) showChart(btn.dataset.kind);
+});
+document.querySelector("#tile-list .tile-open").addEventListener("click", () => showChart("list"));
+document.querySelector("#tile-run .tile-open").addEventListener("click", () => openTab("system"));
+document.querySelector("#tile-protect .tile-open").addEventListener("click", () => openTab("protect"));
+document.querySelector("#tile-hits .tile-open").addEventListener("click", () => {
+  if (hitsInfo && hitsInfo.enabled) return showChart("hits");
+  openTab("protect");
+  document.getElementById("hits").scrollIntoView();
+});
+
 function slotLabel(name) {
   return t("lang_slot_" + name) || name;
 }
@@ -484,7 +653,7 @@ const HITS_CHART = {
   empty: "lang_hits_empty",
   sum: true,
   panels: [
-    { height: 150, series: [
+    { height: 220, series: [
       { key: "web_denied", type: "stack", label: "lang_hits_denied" },
       { key: "web_open", type: "stack", label: "lang_hits_open" },
       { key: "other", type: "stack", label: "lang_hits_other" },
@@ -498,7 +667,7 @@ let chartRequest = 0;
 let hitsRequest = 0;
 
 function renderChartSpans() {
-  for (const group of document.querySelectorAll(".segments")) {
+  for (const group of document.querySelectorAll(".spans")) {
     group.setAttribute("aria-label", t("lang_chart_span"));
     group.replaceChildren(...CHART_SPANS.map((span) => {
       const btn = htmlEl("button", "", span ? `${span} ${t("lang_chart_days")}` : t("lang_chart_all"));
@@ -507,7 +676,7 @@ function renderChartSpans() {
       btn.setAttribute("aria-pressed", String(span === chartSpan));
       btn.addEventListener("click", () => {
         chartSpan = span;
-        for (const other of document.querySelectorAll(".segments button")) {
+        for (const other of document.querySelectorAll(".spans button")) {
           other.setAttribute("aria-pressed", String(other.dataset.span === btn.dataset.span));
         }
         loadChart();
@@ -853,6 +1022,8 @@ function setHits(info) {
   hitsInfo = info;
   const box = document.getElementById("hits");
   box.hidden = !info.available;
+  drawHitsTile();
+  drawChartKind();
   if (box.hidden) return;
   const status = info.enabled ? (info.running ? "on" : "starting") : "off";
   document.getElementById("hits-dot").className = "protect-dot " + { on: "good", starting: "wait", off: "" }[status];
@@ -860,9 +1031,7 @@ function setHits(info) {
   setText("hits-detail", t("lang_hits_detail_" + status));
   document.getElementById("hits-on").hidden = info.enabled;
   document.getElementById("hits-off").hidden = !info.enabled;
-  const plot = document.getElementById("hits-plot");
-  plot.hidden = !info.enabled && !info.days.length;
-  if (!plot.hidden) drawChart(HITS_CHART, info.days);
+  drawChart(HITS_CHART, info.days);
 }
 
 async function loadHits() {
@@ -991,7 +1160,10 @@ function protectWarning(p) {
    missing or incomplete. Nothing is shown if the user has turned it off. */
 function protectAlert(p) {
   if (!p || !p.available) return null;
-  if (p.status === "off" || (p.status === "pending" && p.guard)) return null;
+  if (p.status === "off") return null;
+  if (p.status === "pending" && p.guard) {
+    return p.active ? { title: "confirm", text: t("lang_protect_alert_confirm_text") } : null;
+  }
   if (p.status === "disabled") return { bad: true, hide: true, title: "disabled", text: protectReason(p.reason) };
   if (p.status === "stuck") return { bad: true, title: "stuck", text: t("lang_protect_detail_stuck") };
   if (!p.guard) return { bad: true, title: "guard", text: t("lang_protect_warn_guard") };
@@ -1006,9 +1178,12 @@ function drawProtectAlert() {
   box.classList.toggle("bad", !!(a && a.bad));
   setText("protect-alert-title", a ? t("lang_protect_alert_" + a.title) : "");
   setText("protect-alert-text", a ? a.text : "");
+  document.getElementById("protect-alert-show").hidden = tabOpen("protect");
   document.getElementById("protect-alert-hide").hidden = !(a && a.hide);
   document.getElementById("protect-alert-hide").disabled = protectBusy;
-  box.hidden = !a;
+  // The tab itself shows the same, only a message to dismiss stays.
+  box.hidden = !a || (tabOpen("protect") && !a.hide);
+  markTab("protect", a ? (a.bad ? "mark bad" : "mark") : "");
 }
 
 function protectUsage(p) {
@@ -1024,6 +1199,7 @@ function setText(id, text) {
 
 function drawProtect() {
   drawProtectAlert();
+  drawProtectTile();
   const p = protectInfo;
   const box = document.getElementById("protect");
   box.hidden = !(p && p.available);
@@ -1119,7 +1295,8 @@ document.getElementById("protect-on").addEventListener("click", () => {
 document.getElementById("protect-confirm").addEventListener("click", () => postProtect("confirm"));
 document.getElementById("protect-off").addEventListener("click", () => postProtect("off"));
 document.getElementById("protect-alert-show").addEventListener("click", () => {
-  document.getElementById("protect").scrollIntoView({ behavior: "smooth" });
+  openTab("protect");
+  document.getElementById("open-protect").focus();
 });
 // Forgets the reason, so the state becomes a plain "off".
 document.getElementById("protect-alert-hide").addEventListener("click", () => postProtect("off"));
@@ -1129,6 +1306,7 @@ setInterval(() => {
 
 let statusKey = "";
 let lastRunning = false;
+let scheduler = null; // unknown until the first answer
 
 async function refreshAfterRun() {
   const [stats, backups] = await Promise.all([
@@ -1138,6 +1316,7 @@ async function refreshAfterRun() {
   latestRuns = stats.runs || [];
   renderRuns(latestRuns);
   renderBackups(backups.slots);
+  drawRunTiles();
   await loadChart();
 }
 
@@ -1165,12 +1344,26 @@ async function refreshStatus() {
     progress.classList.toggle("active", running);
     progress.setAttribute("aria-hidden", running ? "false" : "true");
   }
-  if (lastRunning && !running) refreshAfterRun().catch(() => {});
+  const changed = lastRunning !== running;
+  const switched = scheduler !== !!st.scheduler;
   lastRunning = running;
+  scheduler = !!st.scheduler;
+  if (switched) {
+    const btn = document.getElementById("schedule");
+    btn.dataset.i18n = scheduler ? "lang_schedule_stop" : "lang_schedule_start";
+    btn.textContent = t(btn.dataset.i18n);
+    // The more likely next step is the prominent one.
+    btn.classList.toggle("ghost", scheduler);
+    document.getElementById("run").classList.toggle("ghost", !scheduler);
+  }
+  document.getElementById("run").disabled = running;
+  if (changed || switched) drawRunTiles();
+  if (changed && !running) refreshAfterRun().catch(() => {});
   return running;
 }
 
-async function refresh() {
+/* discard: also throw away changes in the form that are not saved yet */
+async function refresh(discard) {
   const [settings, stats, backups, legacy, telemetry] = await Promise.all([
     api("settings"),
     api("stats"),
@@ -1178,10 +1371,15 @@ async function refresh() {
     api("legacy-task").catch(() => ({ tasks: [] })),
     api("telemetry").catch(() => null),
   ]);
-  fillForm(settings);
+  if (discard || !formChanged()) {
+    fillForm(settings);
+    savedForm = JSON.stringify(readForm());
+  }
+  drawUnsaved();
   latestRuns = stats.runs || [];
   renderRuns(latestRuns);
   renderBackups(backups.slots);
+  drawRunTiles();
   showLegacyTask(legacy);
   if (telemetry) renderWorks(telemetry);
   loadProtect();
@@ -1192,12 +1390,15 @@ async function refresh() {
 
 document.getElementById("settings").addEventListener("submit", async (ev) => {
   ev.preventDefault();
+  const sent = JSON.stringify(readForm());
   try {
     await api("settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(readForm()),
+      body: sent,
     });
+    savedForm = sent;
+    drawUnsaved();
     notice(t("lang_saved"));
     await refreshStatus();
   } catch (err) {
@@ -1241,6 +1442,48 @@ document.getElementById("run").addEventListener("click", async () => {
       notice(t("lang_error") + ": " + err.message);
     }
   }
+});
+
+document.getElementById("schedule").addEventListener("click", async () => {
+  const btn = document.getElementById("schedule");
+  const value = scheduler ? "0" : "1";
+  btn.disabled = true;
+  try {
+    // Only this setting changes, unsaved changes in the form stay unsaved.
+    await api("settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...(await api("settings")), scheduler_enabled: value }),
+    });
+    document.querySelector("[name=scheduler_enabled]").checked = value === "1";
+    savedForm = JSON.stringify({ ...JSON.parse(savedForm), scheduler_enabled: value });
+    drawUnsaved();
+    await refreshStatus();
+    if (value === "1") {
+      notice(t("lang_schedule_started"));
+      await watchRun(); // the first import starts at once
+    }
+  } catch (err) {
+    notice(t("lang_error") + ": " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* New features, shown once after an update */
+async function showNews() {
+  const info = await api("news");
+  const box = document.getElementById("news");
+  if (info.show && box.showModal) box.showModal();
+}
+
+document.getElementById("news").addEventListener("close", () => {
+  api("news", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
+});
+document.getElementById("news-close").addEventListener("click", () => document.getElementById("news").close());
+document.getElementById("news-show").addEventListener("click", () => {
+  document.getElementById("news").close();
+  openTab("protect");
 });
 
 function setLogVisible(visible) {
@@ -1311,7 +1554,7 @@ document.getElementById("reload").addEventListener("click", async () => {
   btn.disabled = true;
   btn.classList.add("spin");
   try {
-    await refresh();
+    await refresh(tabOpen("settings"));
   } catch (err) {
     notice(t("lang_error") + ": " + err.message);
   } finally {
@@ -1322,11 +1565,8 @@ document.getElementById("reload").addEventListener("click", async () => {
 
 for (const chart of [HISTORY_CHART, HITS_CHART]) {
   const host = document.getElementById(chart.id);
-  new ResizeObserver(() => {
-    const w = Math.round(host.clientWidth);
-    if (!w || !chart.points || !chart.points.length || w === chart.width) return;
-    drawChart(chart, chart.points);
-  }).observe(host);
+  // In the next frame, because drawing changes the size that is being observed.
+  new ResizeObserver(() => requestAnimationFrame(fitCharts)).observe(host);
 }
 
 document.getElementById("interval-range").addEventListener("input", (ev) => {
@@ -1373,6 +1613,10 @@ for (const name of ["pointerdown", "focusin"]) {
   });
 }
 
+for (const name of ["input", "change"]) {
+  document.getElementById("settings").addEventListener(name, drawUnsaved);
+}
+
 (async function boot() {
   try {
     const pack = await api("i18n");
@@ -1387,6 +1631,7 @@ for (const name of ["pointerdown", "focusin"]) {
       deny.options[1].textContent = t("lang_deny_white");
     }
     await refresh();
+    showNews().catch(() => {});
     setInterval(() => {
       refreshStatus().catch(() => {});
     }, 1000);

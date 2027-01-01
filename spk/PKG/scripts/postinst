@@ -16,6 +16,8 @@ if [ -f "$DEST/share/schema.sql" ]; then
         sqlite3 "$VAR/app.db" "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','0');"
     else
         sqlite3 "$VAR/app.db" "INSERT OR IGNORE INTO settings(key, value) VALUES('telemetry_enabled','1');"
+        # new users do not need the dialog with the new features
+        sqlite3 "$VAR/app.db" "INSERT OR IGNORE INTO state(key, value) VALUES('news_seen','1.3');"
     fi
     chmod 600 "$VAR/app.db" 2>/dev/null || true
 fi

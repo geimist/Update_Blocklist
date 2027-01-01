@@ -43,7 +43,7 @@ Restore the **Original state** under **System database backups** in AutoBan. It 
 ### No addresses are imported
 
 1. Check whether AutoBan shows **Schedule running** at the top right.
-2. Click **Run now** and then open the log.
+2. Click **Run once** and then open the log.
 3. `source not loaded` means the list could not be downloaded. Open the list URL in your browser and check your NAS's internet connection.
 4. If you use GeoIP, set it to `off` as a test.
 

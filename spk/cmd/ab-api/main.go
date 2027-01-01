@@ -168,6 +168,8 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) {
 		s.handleProtection(w, r)
 	case "hits":
 		s.handleHits(w, r)
+	case "news":
+		s.handleNews(w, r)
 	case "support":
 		s.handleSupport(w, r)
 	default:

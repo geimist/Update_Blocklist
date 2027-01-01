@@ -8,7 +8,7 @@ The default settings suit most NAS devices. This page explains what you can adju
 
 | Setting | Default | Meaning |
 |---|---|---|
-| **Schedule enabled** | on | Imports the lists automatically. When off, AutoBan only runs when you click **Run now**. |
+| **Schedule enabled** | on | Imports the lists automatically. When off, AutoBan only runs when you click **Run once**. |
 | **Interval** | 30 minutes | Time between two imports, from 5 minutes to 24 hours. blocklist.de updates its list every 30 minutes, so shorter intervals rarely help. |
 | **Remove IP after days** | 7 | Imported addresses expire after this time. If an address is still on the list then, it is renewed. `0` blocks permanently. |
 | **blocklist.de type** | all | The full list, or just certain kinds of attack, such as `ssh` and `mail`. You can select several types. `all` already contains the other lists, only `strongips` adds more addresses. |

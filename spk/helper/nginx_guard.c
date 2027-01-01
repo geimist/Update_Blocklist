@@ -900,7 +900,7 @@ static int free_stale_sockets(void)
                 p += 6;
                 if (sscanf(p, "%*[ \t\"']unix:%127[^; \t\"'\n]", path) == 1 && socket_is_stale(path)
                     && unlink(path) == 0) {
-                    note("removed the unused socket %s, it blocked the reload", path);
+                    note("removed the unused socket %s, it blocked nginx", path);
                     n++;
                 }
             }
@@ -1010,6 +1010,8 @@ static void forget_rules(void)
             return;
         }
         note("nginx was not running, starting it");
+        /* a crashed nginx cannot start again as long as its old sockets exist */
+        free_stale_sockets();
         done = service("start") == 0;
     } else if (!config_ok(main_conf, 1)) {
         note("another file breaks the nginx config, no reload");

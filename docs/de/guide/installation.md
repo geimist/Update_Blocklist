@@ -17,7 +17,7 @@ Lehnen DSM 6 oder SRM das Paket wegen des Herausgebers ab, erlaube im Paket-Zent
 
 ## Der erste Lauf
 
-Der Zeitplan ist nach der Installation schon aktiv. Willst du nicht warten, klicke auf **Jetzt ausführen**. Der erste Lauf dauert länger als die späteren, weil die ganze Liste neu ist.
+Der Zeitplan ist nach der Installation schon aktiv. Willst du nicht warten, klicke auf **Einmal ausführen**. Der erste Lauf dauert länger als die späteren, weil die ganze Liste neu ist.
 
 Das Ergebnis steht unter **Läufe**. Auch in DSM siehst du die importierten Adressen: **Systemsteuerung → Sicherheit → Schutz**, dort in der Zulassungs- und Blockierliste (bei DSM 6 unter **Sicherheit → Konto**).
 

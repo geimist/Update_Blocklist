@@ -17,7 +17,7 @@ If DSM 6 or SRM refuses the package because of its publisher, allow packages fro
 
 ## The first run
 
-The schedule is already on after installation. If you don't want to wait, click **Run now**. The first run takes longer than later ones, because the whole list is new.
+The schedule is already on after installation. If you don't want to wait, click **Run once**. The first run takes longer than later ones, because the whole list is new.
 
 The result appears under **Runs**. You can see the imported addresses in DSM as well: **Control Panel → Security → Protection → Allow/Block List** (in DSM 6 under **Security → Account**).
 

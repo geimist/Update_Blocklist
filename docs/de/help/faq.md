@@ -43,7 +43,7 @@ Stelle in AutoBan unter **Sicherungen der Systemdatenbank** den **Ausgangszustan
 ### Es werden keine Adressen importiert
 
 1. Prüfe, ob oben rechts in AutoBan **Zeitplan läuft** steht.
-2. Klicke auf **Jetzt ausführen** und öffne danach das Protokoll.
+2. Klicke auf **Einmal ausführen** und öffne danach das Protokoll.
 3. `source not loaded` bedeutet, dass die Liste nicht geladen werden konnte. Öffne die Listen-URL im Browser und prüfe die Internetverbindung des NAS.
 4. Nutzt du GeoIP, stelle es zum Test auf `off`.
 

@@ -22,6 +22,12 @@
       <div class="status" id="status"></div>
     </div>
   </header>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="open-overview" aria-controls="tab-overview" aria-selected="true" data-i18n="lang_tab_overview">Übersicht</button>
+    <button type="button" role="tab" id="open-settings" aria-controls="tab-settings" aria-selected="false" tabindex="-1" data-i18n="lang_section_settings">Einstellungen</button>
+    <button type="button" role="tab" id="open-protect" aria-controls="tab-protect" aria-selected="false" tabindex="-1" data-i18n="lang_tab_protect" hidden>Webseiten-Schutz</button>
+    <button type="button" role="tab" id="open-system" aria-controls="tab-system" aria-selected="false" tabindex="-1" data-i18n="lang_tab_system">System</button>
+  </div>
   <div id="run-progress" class="run-progress" aria-hidden="true"></div>
   <main>
     <div id="works-banner" class="works-banner" hidden>
@@ -43,277 +49,329 @@
       </div>
     </div>
     <p id="legacy-task" class="legacy-warn" role="status" hidden></p>
-    <section class="howto">
-      <h2 data-i18n="lang_section_howto">Über AutoBan</h2>
-      <p class="howto-text" data-i18n-html="lang_howto_body"><strong>AutoBan</strong> schützt deine Synology vor bekannten Angreifern. Das Paket lädt regelmäßig aktuelle Sperrlisten, zum Beispiel von <a href="https://www.blocklist.de/de/index.html" target="_blank" rel="noopener noreferrer">blocklist.de</a>, und trägt die Adressen in die Blockliste von DSM ein. Wer schon anderswo durch Angriffe aufgefallen ist, wird so abgewiesen, bevor er bei dir das erste Passwort probiert. Mehr dazu in der <a href="https://geimist.github.io/AutoBan/de/" target="_blank" rel="noopener noreferrer">Dokumentation</a>.</p>
-      <p class="howto-note">
-        <span data-i18n="lang_qc_note">Hinweis zu QuickConnect</span>
-        <button type="button" class="info" data-help="lang_help_qc">i</button>
-      </p>
-    </section>
-    <section>
-      <h2 data-i18n="lang_section_settings">Einstellungen</h2>
-      <form id="settings">
-        <div class="settings-grid">
-          <label class="check"><input name="scheduler_enabled" type="checkbox"><span data-i18n="lang_scheduler">Zeitplan aktiv</span><button type="button" class="info" data-help="lang_help_scheduler">i</button></label>
-          <label class="interval">
-            <span class="field-label">
-              <span data-i18n="lang_interval">Intervall</span>
-              <button type="button" class="info" data-help="lang_help_interval">i</button>
-              <strong id="interval-label">30 Minuten</strong>
-            </span>
-            <input id="interval-range" type="range" min="0" max="6" step="1" value="2">
-            <input type="hidden" name="interval_minutes" value="30">
-          </label>
-          <label class="delete-after">
-            <span class="field-label"><span data-i18n="lang_delete_after">IP nach Tagen entfernen (0 = dauerhaft)</span><button type="button" class="info" data-help="lang_help_delete_after">i</button></span>
-            <input name="delete_ip_after" type="number" min="0" max="3650" required>
-          </label>
-          <label class="source-url">
-            <span class="field-label">
-              <span data-i18n="lang_source_url">Listen-URL</span>
-              <button type="button" class="info" data-help="lang_help_source_url">i</button>
-              <a class="ext" href="http://www.blocklist.de/de/index.html" target="_blank" rel="noopener noreferrer" data-i18n="lang_source_visit">blocklist.de</a>
-            </span>
-            <input name="source_url" value="https://lists.blocklist.de/lists/all.txt">
-          </label>
-          <div class="field blocklist-typ">
-            <span class="field-label"><span id="types-label" data-i18n="lang_blocklist_typ">blocklist.de Typ</span><button type="button" class="info" data-help="lang_help_blocklist_typ">i</button></span>
-            <input type="hidden" name="blocklist_typ" value="all">
-            <div class="multi" id="types">
-              <button type="button" class="multi-toggle" id="types-toggle" aria-expanded="false" aria-controls="types-menu" aria-labelledby="types-label types-text"><span id="types-text">all</span></button>
-              <div class="multi-menu" id="types-menu" role="group" aria-labelledby="types-label" hidden></div>
-            </div>
+    <div id="tab-overview" class="panel" role="tabpanel" aria-labelledby="open-overview">
+      <div class="tiles">
+        <div class="tile" id="tile-list">
+          <button type="button" class="tile-open" data-i18n="lang_tile_list"></button>
+          <div class="tile-value"><span class="tile-dot" id="tile-list-dot" hidden></span><strong id="tile-list-value">–</strong></div>
+          <div class="tile-note" id="tile-list-note"></div>
+        </div>
+        <div class="tile" id="tile-run">
+          <button type="button" class="tile-open" data-i18n="lang_tile_run"></button>
+          <div class="tile-value"><span class="tile-dot" id="tile-run-dot" hidden></span><strong id="tile-run-value">–</strong></div>
+          <div class="tile-note" id="tile-run-note"></div>
+          <div class="tile-actions">
+            <button type="button" id="schedule" data-i18n="lang_schedule_start">Zeitplan starten</button>
+            <button type="button" id="run" class="ghost" data-i18n="lang_buttonrun">Einmal ausführen</button>
           </div>
-          <label class="check"><input name="import_ipv6" type="checkbox"><span data-i18n="lang_import_ipv6">IPv6 importieren</span><button type="button" class="info" data-help="lang_help_import_ipv6">i</button></label>
         </div>
-        <details>
-          <summary data-i18n="lang_section_advanced">Erweitert</summary>
-          <div class="grid">
-            <label class="wide">
-              <span class="field-label"><span data-i18n="lang_extra_sources">Weitere Quellen (eine URL pro Zeile)</span><button type="button" class="info" data-help="lang_help_extra_sources">i</button></span>
-              <div class="textarea-shell">
-                <textarea name="extra_sources" rows="3" class="resize-y"></textarea>
-              </div>
-            </label>
-            <label><span class="field-label"><span data-i18n="lang_geoip_mode">GeoIP</span><button type="button" class="info" data-help="lang_help_geoip_mode">i</button></span>
-              <select name="geoip_mode"><option value="off">off</option><option value="blockonly">blockonly</option><option value="blockother">blockother</option></select>
-            </label>
-            <label><span class="field-label"><span data-i18n="lang_geoip_countries">Länder (ISO, kommagetrennt)</span><button type="button" class="info" data-help="lang_help_geoip_countries">i</button></span><input name="geoip_countries"></label>
-            <label><span class="field-label"><span data-i18n="lang_max_attempts">Download-Versuche</span><button type="button" class="info" data-help="lang_help_max_attempts">i</button></span><input name="max_attempts" type="number" min="1" max="20"></label>
-            <label><span class="field-label"><span data-i18n="lang_notify_lang">Benachrichtigungssprache</span><button type="button" class="info" data-help="lang_help_notify_lang">i</button></span>
-              <select name="notify_lang">
-                <option value="auto">Auto</option>
-                <option value="ger">Deutsch</option>
-                <option value="enu">English</option>
-                <option value="fre">Français</option>
-                <option value="ita">Italiano</option>
-                <option value="spn">Español</option>
-                <option value="nld">Nederlands</option>
-                <option value="ptg">Português</option>
-                <option value="ptb">Português (Brasil)</option>
-                <option value="dan">Dansk</option>
-                <option value="nor">Norsk</option>
-                <option value="sve">Svenska</option>
-                <option value="plk">Polski</option>
-                <option value="csy">Čeština</option>
-                <option value="hun">Magyar</option>
-                <option value="trk">Türkçe</option>
-                <option value="rus">Русский</option>
-                <option value="chs">简体中文</option>
-                <option value="cht">繁體中文</option>
-                <option value="jpn">日本語</option>
-                <option value="krn">한국어</option>
-              </select>
-            </label>
-            <label><span class="field-label"><span data-i18n="lang_fail_alert">Fehlversuche bis zur Meldung</span><button type="button" class="info" data-help="lang_help_fail_alert">i</button></span><input name="fail_alert_after" type="number" min="1" max="100"></label>
-            <label><span class="field-label"><span data-i18n="lang_recovery_alert">Erfolge bis zur Entwarnung</span><button type="button" class="info" data-help="lang_help_recovery_alert">i</button></span><input name="recovery_alert_after" type="number" min="1" max="100"></label>
-            <label><span class="field-label"><span data-i18n="lang_deny">Liste</span><button type="button" class="info" data-help="lang_help_deny">i</button></span>
-              <select name="deny"><option value="1">1</option><option value="0">0</option></select>
-            </label>
-            <label><span class="field-label"><span data-i18n="lang_loglevel">Logstufe</span><button type="button" class="info" data-help="lang_help_loglevel">i</button></span>
-              <select name="loglevel"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select>
-            </label>
-            <label hidden><span class="field-label"><span data-i18n="lang_type">Adresstyp</span><button type="button" class="info" data-help="lang_help_type">i</button></span><input name="type" type="number" min="0" max="3"></label>
-            <label hidden><span class="field-label"><span data-i18n="lang_meta">Meta (Bereich oder Maske)</span><button type="button" class="info" data-help="lang_help_meta">i</button></span><input name="meta"></label>
-            <label class="check" hidden><input name="progressbar" type="checkbox"><span data-i18n="lang_progress">Fortschrittsbalken im Standalone-Lauf</span><button type="button" class="info" data-help="lang_help_progress">i</button></label>
-            <label class="check wide"><input name="debug_perf" type="checkbox"><span data-i18n="lang_debug">Performance-Protokoll</span><button type="button" class="info" data-help="lang_help_debug">i</button></label>
-            <label class="check wide"><input name="telemetry_enabled" type="checkbox"><span data-i18n="lang_telemetry">Anonyme Nutzungsstatistik senden</span><button type="button" class="info" data-help="lang_help_telemetry">i</button></label>
-            <div class="wide works-row">
-              <span data-i18n="lang_works_label">Rückmeldung</span>
-              <strong id="works-state" data-i18n="lang_works_unset">noch keine</strong>
-              <button type="button" id="works-set-yes" class="ghost" data-i18n="lang_works_yes">Ja</button>
-              <button type="button" id="works-set-no" class="ghost" data-i18n="lang_works_no">Nein</button>
-              <span id="works-row-notice" class="works-notice" role="status"></span>
-            </div>
-          </div>
-        </details>
-        <div class="actions">
-          <button type="submit" data-i18n="lang_buttonsave">Speichern</button>
-          <button type="button" id="run" data-i18n="lang_buttonrun">Jetzt ausführen</button>
-          <span id="notice" role="status"></span>
+        <div class="tile" id="tile-protect" hidden>
+          <button type="button" class="tile-open" data-i18n="lang_tab_protect"></button>
+          <div class="tile-value"><span class="tile-dot" id="tile-protect-dot" hidden></span><strong id="tile-protect-value">–</strong></div>
+          <div class="tile-note" id="tile-protect-note"></div>
         </div>
-      </form>
-    </section>
-    <section id="protect" hidden>
-      <h2 data-i18n="lang_section_protect">Schutz für Web Station und Reverse Proxy</h2>
-      <p class="howto-text" data-i18n="lang_protect_lead"></p>
-      <div class="protect-state">
-        <span id="protect-dot" class="protect-dot" aria-hidden="true"></span>
-        <div>
-          <strong id="protect-status" role="status"></strong>
-          <span id="protect-detail"></span>
+        <div class="tile" id="tile-hits" hidden>
+          <button type="button" class="tile-open" data-i18n="lang_tile_hits"></button>
+          <div class="tile-value"><span class="tile-dot" id="tile-hits-dot" hidden></span><strong id="tile-hits-value">–</strong></div>
+          <div class="tile-note" id="tile-hits-note"></div>
         </div>
       </div>
-      <div id="protect-limit" class="protect-limit" hidden>
-        <meter id="protect-meter" min="0" max="100" high="80" optimum="0" aria-labelledby="protect-usage"></meter>
-        <span id="protect-usage"></span>
-      </div>
-      <p id="protect-warn" class="legacy-warn" role="status" hidden></p>
-      <div class="actions">
-        <button type="button" id="protect-on" data-i18n="lang_protect_on" hidden>Einschalten</button>
-        <button type="button" id="protect-confirm" data-i18n="lang_protect_confirm" hidden>Alles funktioniert</button>
-        <button type="button" id="protect-off" class="ghost" data-i18n="lang_protect_off" hidden>Ausschalten</button>
-        <span id="protect-notice" class="protect-notice" role="alert"></span>
-      </div>
-      <details class="protect-more">
-        <summary data-i18n="lang_protect_more">Gut zu wissen</summary>
-        <ul>
-          <li data-i18n="lang_protect_more_steps"></li>
-          <li data-i18n="lang_protect_more_allowed"></li>
-          <li data-i18n="lang_protect_more_limit"></li>
-          <li data-i18n="lang_protect_more_proxy"></li>
-          <li data-i18n="lang_protect_more_rescue"></li>
-        </ul>
-      </details>
-      <details class="protect-more">
-        <summary data-i18n="lang_protect_gaps">Was ungeschützt bleibt</summary>
-        <ul>
-          <li data-i18n="lang_protect_more_scope"></li>
-          <li data-i18n="lang_protect_gaps_packages"></li>
-          <li data-i18n="lang_protect_more_gaps"></li>
-          <li data-i18n="lang_protect_gaps_relay"></li>
-          <li data-i18n="lang_protect_gaps_tip"></li>
-          <li data-i18n-html="lang_protect_gaps_link"></li>
-        </ul>
-      </details>
-    </section>
-    <section id="hits" hidden>
-      <h2 data-i18n="lang_section_hits">Zugriffsversuche gesperrter Adressen</h2>
-      <p class="howto-text" data-i18n="lang_hits_lead"></p>
-      <div class="protect-state">
-        <span id="hits-dot" class="protect-dot" aria-hidden="true"></span>
-        <div>
-          <strong id="hits-status" role="status"></strong>
-          <span id="hits-detail"></span>
-        </div>
-      </div>
-      <div id="hits-plot" hidden>
+      <section id="charts">
         <div class="chart-head">
-          <span data-i18n="lang_chart_span">Zeitraum</span>
-          <div class="segments" role="group"></div>
-        </div>
-        <div id="hits-chart" class="chart" role="group"></div>
-        <details id="hits-chart-table" class="chart-table" hidden>
-          <summary data-i18n="lang_chart_table">Tageswerte als Tabelle</summary>
-          <div class="table-wrap runs-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th data-i18n="lang_stats_time">Zeit</th>
-                  <th data-i18n="lang_hits_denied">Webseiten, Schutz aktiv</th>
-                  <th data-i18n="lang_hits_open">Webseiten, Schutz aus</th>
-                  <th data-i18n="lang_hits_other">Übrige Ports</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
+          <h2 id="chart-title" data-i18n="lang_chart_list">Blockliste</h2>
+          <div id="chart-kind" class="segments" role="group" data-i18n-label="lang_chart_kind" hidden>
+            <button type="button" data-kind="list" data-i18n="lang_chart_list" aria-pressed="true">Blockliste</button>
+            <button type="button" data-kind="hits" data-i18n="lang_chart_hits" aria-pressed="false">Zugriffsversuche</button>
           </div>
+          <div class="segments spans" role="group"></div>
+        </div>
+        <div id="list-plot">
+          <div id="chart" class="chart" role="group"></div>
+          <details id="chart-table" class="chart-table" hidden>
+            <summary data-i18n="lang_chart_table">Tageswerte als Tabelle</summary>
+            <div class="table-wrap runs-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="lang_stats_time">Zeit</th>
+                    <th data-i18n="lang_chart_total">Gesamteinträge</th>
+                    <th data-i18n="lang_chart_online">Anzahl in Liste</th>
+                    <th data-i18n="lang_chart_added">Hinzugefügte</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+        <div id="hits-plot" hidden>
+          <div id="hits-chart" class="chart" role="group"></div>
+          <details id="hits-chart-table" class="chart-table" hidden>
+            <summary data-i18n="lang_chart_table">Tageswerte als Tabelle</summary>
+            <div class="table-wrap runs-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="lang_stats_time">Zeit</th>
+                    <th data-i18n="lang_hits_denied">Webseiten, Schutz aktiv</th>
+                    <th data-i18n="lang_hits_open">Webseiten, Schutz aus</th>
+                    <th data-i18n="lang_hits_other">Übrige Ports</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+    <div id="tab-settings" class="panel" role="tabpanel" aria-labelledby="open-settings" hidden>
+      <section>
+        <h2 data-i18n="lang_section_settings">Einstellungen</h2>
+        <form id="settings">
+          <div class="settings-grid">
+            <label class="check"><input name="scheduler_enabled" type="checkbox"><span data-i18n="lang_scheduler">Zeitplan aktiv</span><button type="button" class="info" data-help="lang_help_scheduler">i</button></label>
+            <label class="interval">
+              <span class="field-label">
+                <span data-i18n="lang_interval">Intervall</span>
+                <button type="button" class="info" data-help="lang_help_interval">i</button>
+                <strong id="interval-label">30 Minuten</strong>
+              </span>
+              <input id="interval-range" type="range" min="0" max="6" step="1" value="2">
+              <input type="hidden" name="interval_minutes" value="30">
+            </label>
+            <label class="delete-after">
+              <span class="field-label"><span data-i18n="lang_delete_after">IP nach Tagen entfernen (0 = dauerhaft)</span><button type="button" class="info" data-help="lang_help_delete_after">i</button></span>
+              <input name="delete_ip_after" type="number" min="0" max="3650" required>
+            </label>
+            <label class="source-url">
+              <span class="field-label">
+                <span data-i18n="lang_source_url">Listen-URL</span>
+                <button type="button" class="info" data-help="lang_help_source_url">i</button>
+                <a class="ext" href="http://www.blocklist.de/de/index.html" target="_blank" rel="noopener noreferrer" data-i18n="lang_source_visit">blocklist.de</a>
+              </span>
+              <input name="source_url" value="https://lists.blocklist.de/lists/all.txt">
+            </label>
+            <div class="field blocklist-typ">
+              <span class="field-label"><span id="types-label" data-i18n="lang_blocklist_typ">blocklist.de Typ</span><button type="button" class="info" data-help="lang_help_blocklist_typ">i</button></span>
+              <input type="hidden" name="blocklist_typ" value="all">
+              <div class="multi" id="types">
+                <button type="button" class="multi-toggle" id="types-toggle" aria-expanded="false" aria-controls="types-menu" aria-labelledby="types-label types-text"><span id="types-text">all</span></button>
+                <div class="multi-menu" id="types-menu" role="group" aria-labelledby="types-label" hidden></div>
+              </div>
+            </div>
+            <label class="check"><input name="import_ipv6" type="checkbox"><span data-i18n="lang_import_ipv6">IPv6 importieren</span><button type="button" class="info" data-help="lang_help_import_ipv6">i</button></label>
+          </div>
+          <details>
+            <summary data-i18n="lang_section_advanced">Erweitert</summary>
+            <div class="grid">
+              <label class="wide">
+                <span class="field-label"><span data-i18n="lang_extra_sources">Weitere Quellen (eine URL pro Zeile)</span><button type="button" class="info" data-help="lang_help_extra_sources">i</button></span>
+                <div class="textarea-shell">
+                  <textarea name="extra_sources" rows="3" class="resize-y"></textarea>
+                </div>
+              </label>
+              <label><span class="field-label"><span data-i18n="lang_geoip_mode">GeoIP</span><button type="button" class="info" data-help="lang_help_geoip_mode">i</button></span>
+                <select name="geoip_mode"><option value="off">off</option><option value="blockonly">blockonly</option><option value="blockother">blockother</option></select>
+              </label>
+              <label><span class="field-label"><span data-i18n="lang_geoip_countries">Länder (ISO, kommagetrennt)</span><button type="button" class="info" data-help="lang_help_geoip_countries">i</button></span><input name="geoip_countries"></label>
+              <label><span class="field-label"><span data-i18n="lang_max_attempts">Download-Versuche</span><button type="button" class="info" data-help="lang_help_max_attempts">i</button></span><input name="max_attempts" type="number" min="1" max="20"></label>
+              <label><span class="field-label"><span data-i18n="lang_notify_lang">Benachrichtigungssprache</span><button type="button" class="info" data-help="lang_help_notify_lang">i</button></span>
+                <select name="notify_lang">
+                  <option value="auto">Auto</option>
+                  <option value="ger">Deutsch</option>
+                  <option value="enu">English</option>
+                  <option value="fre">Français</option>
+                  <option value="ita">Italiano</option>
+                  <option value="spn">Español</option>
+                  <option value="nld">Nederlands</option>
+                  <option value="ptg">Português</option>
+                  <option value="ptb">Português (Brasil)</option>
+                  <option value="dan">Dansk</option>
+                  <option value="nor">Norsk</option>
+                  <option value="sve">Svenska</option>
+                  <option value="plk">Polski</option>
+                  <option value="csy">Čeština</option>
+                  <option value="hun">Magyar</option>
+                  <option value="trk">Türkçe</option>
+                  <option value="rus">Русский</option>
+                  <option value="chs">简体中文</option>
+                  <option value="cht">繁體中文</option>
+                  <option value="jpn">日本語</option>
+                  <option value="krn">한국어</option>
+                </select>
+              </label>
+              <label><span class="field-label"><span data-i18n="lang_fail_alert">Fehlversuche bis zur Meldung</span><button type="button" class="info" data-help="lang_help_fail_alert">i</button></span><input name="fail_alert_after" type="number" min="1" max="100"></label>
+              <label><span class="field-label"><span data-i18n="lang_recovery_alert">Erfolge bis zur Entwarnung</span><button type="button" class="info" data-help="lang_help_recovery_alert">i</button></span><input name="recovery_alert_after" type="number" min="1" max="100"></label>
+              <label><span class="field-label"><span data-i18n="lang_deny">Liste</span><button type="button" class="info" data-help="lang_help_deny">i</button></span>
+                <select name="deny"><option value="1">1</option><option value="0">0</option></select>
+              </label>
+              <label><span class="field-label"><span data-i18n="lang_loglevel">Logstufe</span><button type="button" class="info" data-help="lang_help_loglevel">i</button></span>
+                <select name="loglevel"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select>
+              </label>
+              <label hidden><span class="field-label"><span data-i18n="lang_type">Adresstyp</span><button type="button" class="info" data-help="lang_help_type">i</button></span><input name="type" type="number" min="0" max="3"></label>
+              <label hidden><span class="field-label"><span data-i18n="lang_meta">Meta (Bereich oder Maske)</span><button type="button" class="info" data-help="lang_help_meta">i</button></span><input name="meta"></label>
+              <label class="check" hidden><input name="progressbar" type="checkbox"><span data-i18n="lang_progress">Fortschrittsbalken im Standalone-Lauf</span><button type="button" class="info" data-help="lang_help_progress">i</button></label>
+              <label class="check wide"><input name="debug_perf" type="checkbox"><span data-i18n="lang_debug">Performance-Protokoll</span><button type="button" class="info" data-help="lang_help_debug">i</button></label>
+              <label class="check wide"><input name="telemetry_enabled" type="checkbox"><span data-i18n="lang_telemetry">Anonyme Nutzungsstatistik senden</span><button type="button" class="info" data-help="lang_help_telemetry">i</button></label>
+              <div class="wide works-row">
+                <span data-i18n="lang_works_label">Rückmeldung</span>
+                <strong id="works-state" data-i18n="lang_works_unset">noch keine</strong>
+                <button type="button" id="works-set-yes" class="ghost" data-i18n="lang_works_yes">Ja</button>
+                <button type="button" id="works-set-no" class="ghost" data-i18n="lang_works_no">Nein</button>
+                <span id="works-row-notice" class="works-notice" role="status"></span>
+              </div>
+            </div>
+          </details>
+          <div class="actions">
+            <button type="submit" data-i18n="lang_buttonsave">Speichern</button>
+            <span id="unsaved" class="unsaved" data-i18n="lang_unsaved" hidden>Änderungen noch nicht gespeichert</span>
+          </div>
+        </form>
+      </section>
+    </div>
+    <div id="tab-protect" class="panel" role="tabpanel" aria-labelledby="open-protect" hidden>
+      <section id="protect" hidden>
+        <h2 data-i18n="lang_section_protect">Schutz für Web Station und Reverse Proxy</h2>
+        <p class="howto-text" data-i18n="lang_protect_lead"></p>
+        <div class="protect-state">
+          <span id="protect-dot" class="protect-dot" aria-hidden="true"></span>
+          <div>
+            <strong id="protect-status" role="status"></strong>
+            <span id="protect-detail"></span>
+          </div>
+        </div>
+        <div id="protect-limit" class="protect-limit" hidden>
+          <meter id="protect-meter" min="0" max="100" high="80" optimum="0" aria-labelledby="protect-usage"></meter>
+          <span id="protect-usage"></span>
+        </div>
+        <p id="protect-warn" class="legacy-warn" role="status" hidden></p>
+        <div class="actions">
+          <button type="button" id="protect-on" data-i18n="lang_protect_on" hidden>Einschalten</button>
+          <button type="button" id="protect-confirm" data-i18n="lang_protect_confirm" hidden>Alles funktioniert</button>
+          <button type="button" id="protect-off" class="ghost" data-i18n="lang_protect_off" hidden>Ausschalten</button>
+          <span id="protect-notice" class="protect-notice" role="alert"></span>
+        </div>
+        <details class="protect-more">
+          <summary data-i18n="lang_protect_more">Gut zu wissen</summary>
+          <ul>
+            <li data-i18n="lang_protect_more_steps"></li>
+            <li data-i18n="lang_protect_more_allowed"></li>
+            <li data-i18n="lang_protect_more_limit"></li>
+            <li data-i18n="lang_protect_more_proxy"></li>
+            <li data-i18n="lang_protect_more_rescue"></li>
+          </ul>
         </details>
-      </div>
-      <div class="actions">
-        <button type="button" id="hits-on" data-i18n="lang_protect_on" hidden>Einschalten</button>
-        <button type="button" id="hits-off" class="ghost" data-i18n="lang_protect_off" hidden>Ausschalten</button>
-        <span id="hits-notice" class="protect-notice" role="alert"></span>
-      </div>
-      <details class="protect-more">
-        <summary data-i18n="lang_protect_more">Gut zu wissen</summary>
-        <ul>
-          <li data-i18n="lang_hits_more_count"></li>
-          <li data-i18n="lang_hits_more_web"></li>
-          <li data-i18n="lang_hits_more_other"></li>
-          <li data-i18n="lang_hits_more_hidden"></li>
-          <li data-i18n="lang_hits_more_privacy"></li>
-        </ul>
-      </details>
-    </section>
-    <section>
-      <h2 data-i18n="lang_section_stats">Läufe</h2>
-      <div class="chart-head">
-        <span data-i18n="lang_chart_span">Zeitraum</span>
-        <div class="segments" role="group"></div>
-      </div>
-      <div id="chart" class="chart" role="group"></div>
-      <details id="chart-table" class="chart-table" hidden>
-        <summary data-i18n="lang_chart_table">Tageswerte als Tabelle</summary>
+        <details class="protect-more">
+          <summary data-i18n="lang_protect_gaps">Was ungeschützt bleibt</summary>
+          <ul>
+            <li data-i18n="lang_protect_more_scope"></li>
+            <li data-i18n="lang_protect_gaps_packages"></li>
+            <li data-i18n="lang_protect_more_gaps"></li>
+            <li data-i18n="lang_protect_gaps_relay"></li>
+            <li data-i18n="lang_protect_gaps_tip"></li>
+            <li data-i18n-html="lang_protect_gaps_link"></li>
+          </ul>
+        </details>
+      </section>
+      <section id="hits" hidden>
+        <h2 data-i18n="lang_section_hits">Zugriffsversuche gesperrter Adressen</h2>
+        <p class="howto-text" data-i18n="lang_hits_lead"></p>
+        <div class="protect-state">
+          <span id="hits-dot" class="protect-dot" aria-hidden="true"></span>
+          <div>
+            <strong id="hits-status" role="status"></strong>
+            <span id="hits-detail"></span>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" id="hits-on" data-i18n="lang_protect_on" hidden>Einschalten</button>
+          <button type="button" id="hits-off" class="ghost" data-i18n="lang_protect_off" hidden>Ausschalten</button>
+          <span id="hits-notice" class="protect-notice" role="alert"></span>
+        </div>
+        <details class="protect-more">
+          <summary data-i18n="lang_protect_more">Gut zu wissen</summary>
+          <ul>
+            <li data-i18n="lang_hits_more_count"></li>
+            <li data-i18n="lang_hits_more_web"></li>
+            <li data-i18n="lang_hits_more_other"></li>
+            <li data-i18n="lang_hits_more_hidden"></li>
+            <li data-i18n="lang_hits_more_privacy"></li>
+          </ul>
+        </details>
+      </section>
+    </div>
+    <div id="tab-system" class="panel" role="tabpanel" aria-labelledby="open-system" hidden>
+      <section>
+        <h2 data-i18n="lang_section_stats">Läufe</h2>
         <div class="table-wrap runs-wrap">
           <table>
             <thead>
               <tr>
                 <th data-i18n="lang_stats_time">Zeit</th>
-                <th data-i18n="lang_chart_total">Gesamteinträge</th>
-                <th data-i18n="lang_chart_online">Anzahl in Liste</th>
-                <th data-i18n="lang_chart_added">Hinzugefügte</th>
+                <th data-i18n="lang_stats_status">Status</th>
+                <th data-i18n="lang_stats_duration">Dauer</th>
+                <th data-i18n="lang_stats_added">Neu</th>
+                <th data-i18n="lang_stats_diffs">Diffs</th>
+                <th data-i18n="lang_stats_expired">Abgelaufen</th>
+                <th data-i18n="lang_stats_online">Online</th>
+                <th data-i18n="lang_stats_before">Vorher</th>
+                <th data-i18n="lang_stats_after">Nachher</th>
+                <th data-i18n="lang_stats_geoip">GeoIP</th>
               </tr>
             </thead>
-            <tbody></tbody>
+            <tbody id="runs"></tbody>
           </table>
         </div>
-      </details>
-      <div class="table-wrap runs-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th data-i18n="lang_stats_time">Zeit</th>
-              <th data-i18n="lang_stats_status">Status</th>
-              <th data-i18n="lang_stats_duration">Dauer</th>
-              <th data-i18n="lang_stats_added">Neu</th>
-              <th data-i18n="lang_stats_diffs">Diffs</th>
-              <th data-i18n="lang_stats_expired">Abgelaufen</th>
-              <th data-i18n="lang_stats_online">Online</th>
-              <th data-i18n="lang_stats_before">Vorher</th>
-              <th data-i18n="lang_stats_after">Nachher</th>
-              <th data-i18n="lang_stats_geoip">GeoIP</th>
-            </tr>
-          </thead>
-          <tbody id="runs"></tbody>
-        </table>
+      </section>
+      <div class="pair">
+        <section>
+          <h2 data-i18n="lang_section_backup">Sicherungen der Systemdatenbank</h2>
+          <div class="backup-row">
+            <select id="backups"></select>
+            <button type="button" id="restore" class="ghost" data-i18n="lang_buttonrestore">Wiederherstellen</button>
+            <button type="button" id="clearblock" class="danger" data-i18n="lang_buttonclear">Blockliste leeren</button>
+          </div>
+        </section>
+        <section>
+          <h2 data-i18n="lang_section_help">Hilfe</h2>
+          <div class="actions">
+            <a id="support" class="btn" data-i18n="lang_buttonsupport" data-i18n-title="lang_help_support">Supportdaten herunterladen</a>
+            <a class="btn ghost" href="https://github.com/geimist/AutoBan/issues" target="_blank" rel="noopener noreferrer" data-i18n="lang_buttonissues">Support</a>
+          </div>
+        </section>
       </div>
-    </section>
-    <section>
-      <h2 data-i18n="lang_section_backup">Sicherungen der Systemdatenbank</h2>
-      <div class="backup-row">
-        <select id="backups"></select>
-        <button type="button" id="restore" class="ghost" data-i18n="lang_buttonrestore">Wiederherstellen</button>
-        <button type="button" id="clearblock" class="danger" data-i18n="lang_buttonclear">Blockliste leeren</button>
-      </div>
-    </section>
-    <section>
-      <h2 data-i18n="lang_section_log">Protokoll</h2>
-      <div class="actions">
-        <button type="button" id="showlog" data-i18n="lang_buttonlog">Protokoll anzeigen</button>
-        <button type="button" id="clearlog" class="ghost" data-i18n="lang_buttonlogclear">Protokoll leeren</button>
-      </div>
-      <pre id="log" hidden></pre>
-    </section>
-    <section>
-      <h2 data-i18n="lang_section_help">Hilfe</h2>
-      <div class="actions">
-        <a id="support" class="btn" data-i18n="lang_buttonsupport" data-i18n-title="lang_help_support">Supportdaten herunterladen</a>
-        <a class="btn ghost" href="https://github.com/geimist/AutoBan/issues" target="_blank" rel="noopener noreferrer" data-i18n="lang_buttonissues">Support</a>
-      </div>
-    </section>
+      <section>
+        <h2 data-i18n="lang_section_log">Protokoll</h2>
+        <div class="actions">
+          <button type="button" id="showlog" data-i18n="lang_buttonlog">Protokoll anzeigen</button>
+          <button type="button" id="clearlog" class="ghost" data-i18n="lang_buttonlogclear">Protokoll leeren</button>
+        </div>
+        <pre id="log" hidden></pre>
+      </section>
+      <section id="about" class="howto">
+        <h2 data-i18n="lang_section_howto">Über AutoBan</h2>
+        <p class="howto-text" data-i18n-html="lang_howto_body"><strong>AutoBan</strong> schützt deine Synology vor bekannten Angreifern. Das Paket lädt regelmäßig aktuelle Sperrlisten, zum Beispiel von <a href="https://www.blocklist.de/de/index.html" target="_blank" rel="noopener noreferrer">blocklist.de</a>, und trägt die Adressen in die Blockliste von DSM ein. Wer schon anderswo durch Angriffe aufgefallen ist, wird so abgewiesen, bevor er bei dir das erste Passwort probiert. Mehr dazu in der <a href="https://geimist.github.io/AutoBan/de/" target="_blank" rel="noopener noreferrer">Dokumentation</a>.</p>
+        <p class="howto-note">
+          <span data-i18n="lang_qc_note">Hinweis zu QuickConnect</span>
+          <button type="button" class="info" data-help="lang_help_qc">i</button>
+        </p>
+      </section>
+    </div>
   </main>
+  <dialog id="news" class="news" aria-labelledby="news-title">
+    <h2 id="news-title" data-i18n="lang_news_title">Neu in AutoBan</h2>
+    <p data-i18n="lang_news_lead"></p>
+    <h3 data-i18n="lang_tab_protect">Webseiten-Schutz</h3>
+    <p><span data-i18n="lang_news_protect"></span> <span data-i18n-html="lang_news_protect_link"></span></p>
+    <h3 data-i18n="lang_news_hits_title">Zugriffsversuche zählen</h3>
+    <p><span data-i18n="lang_news_hits"></span> <span data-i18n-html="lang_news_hits_link"></span></p>
+    <div class="actions">
+      <button type="button" id="news-show" autofocus data-i18n="lang_news_show">Funktionen ansehen</button>
+      <button type="button" id="news-close" class="ghost" data-i18n="lang_news_close">Schließen</button>
+    </div>
+  </dialog>
+  <div id="notice" class="notice" role="status"></div>
   <script src="app.js"></script>
 </body>
 </html>

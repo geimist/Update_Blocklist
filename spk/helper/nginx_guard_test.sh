@@ -1,7 +1,8 @@
 #!/bin/bash
 # Emergency tests for the nginx verbs of ab-helper. ONLY FOR TEST DEVICES:
 # kills nginx, breaks its config and turns auto block off for a moment.
-# Every change is undone at the end.
+# Every change is undone at the end. DSM restarts packages when nginx is killed, those
+# that stay stopped are started again.
 #
 #   nginx_guard_test.sh HELPER HELPER_LOW_RULES HELPER_LOW_COST
 #
@@ -32,12 +33,37 @@ workers() { ps -ef | grep '[n]ginx: worker process' | grep -v 'shutting down' | 
 autoblock() { /usr/syno/bin/synowebapi --exec api=SYNO.Core.Security.AutoBlock method=set version=1 enable=$1 attempts=10 within_mins=5 expire_day=0 >/dev/null 2>&1; }
 up() { for _ in $(seq 50); do [ "$(dsm)" = 200 ] && return 0; sleep 0.2; done; return 1; }
 clean() { ! ls $D/*autoban.conf $D/autoban.tmp /run/autoban /var/tmp/nginx/autoban-trial >/dev/null 2>&1; }
+# When nginx is killed, DSM restarts all packages that need it at the same time. Some can
+# fail then (seen with File Station and Container Manager), and DSM does not try again.
+running() { local p; for p in /var/packages/*/; do p=$(basename "$p"); /usr/syno/bin/synopkg is_onoff "$p" >/dev/null 2>&1 && echo "$p"; done; }
+missing() { local p now; now=" $(running | tr '\n' ' ')"; for p in $PACKAGES; do case "$now" in *" $p "*) ;; *) echo "$p" ;; esac; done; }
+# Waits until DSM is done, then starts the packages it left stopped, one after the other.
+packages_back() {
+    local s=$SECONDS quiet=0 p
+    while sleep 1; [ $((SECONDS - s)) -lt 240 ]; do
+        if systemctl list-jobs --no-legend 2>/dev/null | grep -q '[0-9]'; then quiet=0; continue; fi
+        quiet=$((quiet + 1))
+        [ $quiet -lt 5 ] || [ -n "$(missing)" ] || break
+        [ $quiet -lt 20 ] || break
+    done
+    for p in $(missing); do
+        for _ in 1 2 3; do
+            /usr/syno/bin/synopkg start "$p" >/dev/null 2>&1
+            /usr/syno/bin/synopkg is_onoff "$p" >/dev/null 2>&1 && { echo "note  DSM left $p stopped, started it again"; continue 2; }
+            sleep 5
+        done
+        echo "FAIL  $p does not start any more, please start it in the Package Center"; fail=$((fail + 1))
+    done
+    KILLED=
+}
+PACKAGES=$(running) KILLED=
 finish() {
     rm -f $BAD $BAD.off $SOCK $SOCK.old
     unrow; sql "DELETE FROM AutoBlockIP WHERE IPStd='fill';"
     [ -n "$AB_OFF" ] && autoblock true
     grep -q " /run/autoban " /proc/mounts && umount /run/autoban
     "$H" nginx-remove >/dev/null 2>&1
+    [ -z "$KILLED" ] || packages_back
 }
 trap finish EXIT
 trap 'exit 1' INT TERM HUP
@@ -78,10 +104,16 @@ go "$H" nginx-check;                              t "auto block turned off" "3 a
 autoblock true; AB_OFF=
 go "$H" nginx-check;                              t "auto block back on" "0 ok 403" "$RC $REASON $(web $BLOCKED)"
 
+KILLED=1
 kill -9 "$(cat /run/nginx.pid)"; sleep 1; up;     t "nginx killed, comes back with the rules" "403" "$(web $BLOCKED)"
+packages_back
+# A killed nginx leaves its unix socket behind and cannot start again as long as it exists.
+echo "server { listen unix:$SOCK; }" > $BAD; "$H" nginx-remove >/dev/null 2>&1; "$H" nginx-apply >/dev/null 2>&1
 echo 'deny broken' >> /run/autoban/list.conf
-killall -9 nginx; sleep 2
-go "$H" nginx-check; up;                          t "nginx killed and list damaged" "yes" "$(clean && echo yes)"
+KILLED=1; killall -9 nginx; sleep 2
+go "$H" nginx-check; up;                          t "nginx killed, list damaged, socket left behind" "yes" "$(clean && echo yes)"
+rm -f $BAD
+packages_back
 go "$H" nginx-apply;                              t "apply after that" "0 ok" "$RC $REASON"
 
 echo 'broken' > $BAD
